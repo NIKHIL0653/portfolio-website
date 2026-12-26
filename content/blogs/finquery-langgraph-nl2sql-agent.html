@@ -11,7 +11,7 @@
   <ol>
     <li><strong>Zero-LLM fast paths:</strong> Greetings and help prompts resolve instantly via regex (zero LLM cost). Repeated questions hit a token-Jaccard semantic cache (&ge; 0.88) and return the cached report and SQL right away.</li>
     <li><strong>Schema RAG pruning:</strong> Instead of pasting the entire database catalog into every prompt, I score catalog tables and KPI templates against the question, pick the top-k tables, and add 1-hop foreign-key bridge tables so joins never break.</li>
-    <li><strong>Single-call plan and route:</strong> One structured LangGraph call decides whether the question is clear, ambiguous, or out of scope. If it is ambiguous, the agent pauses for Human-in-the-Loop clarification with quick-reply chips (memory kept in <code>MemorySaver</code>). If it is clear, it emits the SQL plan immediately.</li>
+    <li><strong>Single call plan and route:</strong> One structured LangGraph call decides whether the question is clear, ambiguous, or out of scope. If it is ambiguous, the agent pauses for Human-in-the-Loop clarification with quick-reply chips (memory kept in <code>MemorySaver</code>). If it is clear, it emits the SQL plan immediately.</li>
     <li><strong>Deterministic AST guardrails:</strong> Before execution, <code>sqlglot</code> parses the SQL into an Abstract Syntax Tree and enforces four hard rules: read-only only (<code>SELECT</code>/<code>WITH</code>), allowlisted tables, PII only inside aggregates, and a hard <code>LIMIT 500</code>. Violations feed back into a bounded self-correction loop (max 2 retries) on a stronger reasoning model.</li>
     <li><strong>Guarded BigQuery run and async tracing:</strong> Validated SQL runs through a warehouse adapter capped at <code>maximum_bytes_billed = 1 GB</code>. Langfuse v5 traces flush inside FastAPI <code>BackgroundTasks</code> so observability adds zero milliseconds to user latency.</li>
   </ol>
@@ -28,7 +28,7 @@
 <section id="what-makes-it-different">
   <h2>What Sets It Apart</h2>
   <ul>
-    <li><strong>Knows when to ask instead of guess:</strong> Ambiguous questions trigger Human-in-the-Loop clarification rather than confident wrong SQL.</li>
+    <li><strong>Knows when to ask instead of guess:</strong> Ambiguous questions trigger Human-in-the-Loop (HITL) clarification rather than confident wrong SQL.</li>
     <li><strong>Hard safety and cost ceilings:</strong> AST guardrails plus a 1 GB BigQuery scan cap protect both privacy and your cloud bill.</li>
     <li><strong>Zero-latency observability:</strong> Full token, cost, and SQL audit trails happen in the background without slowing down the answer. Want to see how I structure those evals and traces across projects? <a href="/blog/ci-llm-eval-gates-and-observability">Know More</a>.</li>
   </ul>

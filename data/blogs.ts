@@ -148,7 +148,7 @@ const rawPosts: BlogPostMeta[] = [
   {
     slug: "finquery-langgraph-nl2sql-agent",
     title: "How Do You Let AI Write SQL Without Breaking Production?",
-    excerpt: "Inside my Conversational Analytics NL2SQL Agent on BigQuery: Schema RAG, single-call planning, HITL clarification, and deterministic sqlglot AST guardrails.",
+    excerpt: "Inside my Conversational Analytics NL2SQL Agent on BigQuery: Schema RAG, single call planning, HITL clarification, and deterministic sqlglot AST guardrails.",
     date: "2026-09-28",
     author: "Nikhil Choudhary",
     tags: ["LangGraph", "NL2SQL", "BigQuery", "sqlglot", "Schema RAG", "AI Agents"],

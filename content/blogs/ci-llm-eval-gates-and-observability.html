@@ -15,7 +15,7 @@
 
 <section id="engineering-decisions">
   <h2>Three Rules That Saved Me the Most Pain</h2>
-  <p><strong>Always add negative controls.</strong> Early in RepoGuard, my test set only had buggy PRs—so I accidentally tuned the agent to nitpick everything. Adding clean PRs directly measures false positives and catches over-eager prompts before they annoy real humans. Same idea in RAG (out-of-scope questions that must fall back) and NL2SQL (vague questions that must ask for clarification).</p>
+  <p><strong>Always add negative controls.</strong> Early in RepoGuard, my test set only had buggy PRs so I accidentally tuned the agent to nitpick everything. Adding clean PRs directly measures false positives and catches over-eager prompts before they annoy real humans. Same idea in RAG (out-of-scope questions that must fall back) and NL2SQL (vague questions that must ask for clarification).</p>
   <p><strong>Keep tracing off the hot path.</strong> I send Langfuse v5 OpenTelemetry spans inside FastAPI <code>BackgroundTasks</code>. Users wait 0 ms extra while I still get exact token counts, USD cost, latency, and trace IDs for debugging.</p>
   <p><strong>Degrade gracefully without keys.</strong> Missing observability keys should never crash local dev or unit tests. Telemetry is optional at runtime; safety checks are not.</p>
   <p>Want to see these patterns working inside real projects? Check out RepoGuard <a href="/blog/repoguard-multi-agent-pr-reviewer">here</a>, Workspace RAG <a href="/blog/workspace-rag-production-crag">here</a>, or my NL2SQL agent <a href="/blog/finquery-langgraph-nl2sql-agent">here</a>.</p>

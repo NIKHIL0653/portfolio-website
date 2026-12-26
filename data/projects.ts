@@ -10,77 +10,78 @@ export type Project = {
 
 export const projects: Project[] = [
   {
+    title: "RepoGuard",
+    description:
+      "Repo-aware multi-agent GitHub PR code reviewer built with Clean Architecture, Google ADK, an AST + SQLite FTS5 MCP server, a Verifier Critic Gate, Langfuse observability, and an automated CI LLM Eval Gate.",
+    tags: ["Google ADK", "MCP", "Python", "FastAPI", "AST", "Langfuse"],
+    repo: "https://github.com/NIKHIL0653/repoguard",
+    caseStudy: "/blog/repoguard-multi-agent-pr-reviewer",
+    year: "2026",
+  },
+  {
+    title: "Workspace RAG",
+    description:
+      "Production Corrective RAG over Google Workspace with incremental Drive sync, pgvector HNSW + FTS hybrid search, Cohere rerank-v3.5, sub-5ms two-tier caching, circuit-breaker failover, and gated Cloud Run CI/CD.",
+    tags: ["CRAG", "pgvector", "LangGraph", "FastAPI", "Cloud Run", "Langfuse"],
+    link: "https://workspace-rag-api-249594702657.us-central1.run.app/",
+    repo: "https://github.com/NIKHIL0653/Workspace-RAG",
+    caseStudy: "/blog/workspace-rag-production-crag",
+    year: "2026",
+  },
+  {
+    title: "FinQuery (NL2SQL Agent)",
+    description:
+      "Stateful LangGraph Text-to-SQL agent on BigQuery with Schema RAG (-28.7% tokens), single-call Plan-and-Route, HITL clarification, deterministic sqlglot AST guardrails, and keyless OIDC Cloud Run deployment.",
+    tags: ["LangGraph", "NL2SQL", "BigQuery", "sqlglot", "Schema RAG", "FastAPI"],
+    link: "https://finquery-249594702657.us-central1.run.app/",
+    repo: "https://github.com/NIKHIL0653/Conversational-Analytics-Agent-NL2SQL",
+    caseStudy: "/blog/finquery-langgraph-nl2sql-agent",
+    year: "2026",
+  },
+  {
+    title: "Inference & MCP Tool Gateway",
+    description:
+      "Adaptive LLM serving gateway built with Clean Architecture, thread-safe circuit breaker failover, cost/SLA routing, BigQuery/DuckDB/JSONL telemetry, and 5 read-only FastMCP operational tools.",
+    tags: ["FastMCP", "FastAPI", "Circuit Breaker", "Vertex AI", "BigQuery", "DuckDB"],
+    repo: "https://github.com/NIKHIL0653/Inference-MCP-Tool-Gateway",
+    caseStudy: "/blog/adaptive-inference-mcp-tool-gateway",
+    year: "2026",
+  },
+  {
+    title: "CAB Bend Detection & Classification",
+    description:
+      "TATA Steel AI Engineering internship project combining an OpenCV shape extraction and bend-count algorithm with deep learning image classification for industrial profiles.",
+    tags: ["OpenCV", "Deep Learning", "Image Classification", "Python"],
+    repo: "https://github.com/NIKHIL0653/CAB-Bend-Detection-and-Category-Classification-Model",
+    year: "2026",
+  },
+  {
     title: "Search Sense",
-    description: "RAG Application that searches the internet beased on input query, reads through articles posted on the internet and provides users with a consice answer saving hours on searching and surfing the web",
-    tags: ["Chroma DB", "RAG", "Vector Databases", "API"],
-    link: "https://github.com/NIKHIL0653/Search-Sense.git",
-    repo: "#",
-    year: "2025",
-  },
-  {
-    title: "Turbo Cash",
-    description: "A sleek looking finance tracking and expense habit building application",
-    tags: ["React", "TypeScript", "Supabase", "Tailwind"],
-    link: "#",
-    repo: "#",
-    year: "2025",
-  },
-  {
-    title: "NINA-Personal Health Assistant",
-    description: "Instant symptom analysis. Track records. Get personalized health insights.",
-    tags: ["AI", "OpenRouter API", "Auth", "Tailwind", "PostgreSQL"],
-    link: "https://github.com/NIKHIL0653/NINA.git",
-    repo: "#",
-    year: "2025",
-  },
-  {
-    title: "Cart Pole AI Agent ",
-    description: "einforcement learning implementation of a Deep Q-Network (DQN) agent to solve the classic CartPole balancing problem from OpenAI Gym. ",
-    tags: ["OpenAI Gym", "PyTorch", "PyGame", "Reinforcement Learning","Deep Q-Learning"],
-    link: "#",
-    repo: "#",
+    description:
+      "RAG application with live web retrieval that scans online sources for a query and synthesizes concise, grounded answers to save manual research time.",
+    tags: ["RAG", "Web Retrieval", "Vector Databases", "Python", "Streamlit"],
+    link: "https://searchsense.streamlit.app/",
+    repo: "https://github.com/NIKHIL0653/Search_Sense",
     year: "2025",
   },
   {
     title: "F1 Winner Prediction Model",
-    description: "Leveraging Machine Learning to predict the winner of F1 races by using past race data like Lap time, weather, Humidity, Wind Speed etc.",
-    tags: ["XGBoost", "Supervised Learning", "Feature Engineering", "Python", "fastf1 API"],
-    link: "https://github.com/NIKHIL0653/Singapore_GP-Prediction.git",
-    repo: "#",
+    description:
+      "XGBoost race-winner prediction pipeline leveraging historical Formula 1 telemetry, lap times, weather, humidity, and wind-speed features from the fastf1 API.",
+    tags: ["XGBoost", "Supervised Learning", "Feature Engineering", "fastf1", "Python"],
+    repo: "https://github.com/NIKHIL0653/Singapore_GP-Prediction",
+    caseStudy: "/blog/f1-singapore",
     year: "2025",
   },
   {
-    title: "Personal BLOG",
-    description: "My personal blog where I share my thoughts, ideas and knowledge I've gained over the years.",
-    tags: ["React", "Next.js", "Tailwind", "Techinical Writing"],
-    link: "https://nikhilchoudhary.vercel.app/blog",
-    repo: "#",
+    title: "Cart Pole AI Agent",
+    description:
+      "Deep Q-Network (DQN) reinforcement learning agent implemented in PyTorch and OpenAI Gym to learn and master the classic CartPole balancing environment.",
+    tags: ["PyTorch", "OpenAI Gym", "Reinforcement Learning", "DQN", "Python"],
+    repo: "https://github.com/NIKHIL0653/cart-pole_agent-RL",
+    caseStudy: "/blog/cart-pole-agent-blog",
     year: "2025",
   },
-  {
-    title: "More Projects Coming Soon...",
-    description: "Coming Soon...",
-    tags: [],
-    link: "",
-    repo: "",
-    year: "2025",
-  },
-  // {
-  //   title: "IoT Device Manager",
-  //   description: "Cloud platform for managing and monitoring IoT devices with real-time data visualization.",
-  //   tags: ["AWS", "MQTT", "D3.js"],
-  //   link: "#",
-  //   repo: "#",
-  //   year: "2023",
-  // },
-  // {
-  //   title: "Collaborative Whiteboard",
-  //   description: "Real-time collaborative drawing and brainstorming tool with shape recognition.",
-  //   tags: ["WebRTC", "Canvas API", "Socket.io"],
-  //   link: "#",
-  //   repo: "#",
-  //   year: "2024",
-  // },
 ]
 
 

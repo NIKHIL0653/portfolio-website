@@ -2,7 +2,7 @@
 
 [![Next.js](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-38B2AC)](https://tailwindcss.com/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC)](https://tailwindcss.com/)
 [![Vercel](https://img.shields.io/badge/Vercel-000000)](https://vercel.com/)
 
 A modern portfolio website built with cutting-edge web technologies.
@@ -14,7 +14,7 @@ A modern portfolio website built with cutting-edge web technologies.
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS
 - **Icons:** Lucide React
-- **Maps:** Google Maps API
+- **3D Globe:** Three.js / React Three Fiber
 
 ### Backend & Infrastructure
 - **Deployment:** Vercel
@@ -23,7 +23,7 @@ A modern portfolio website built with cutting-edge web technologies.
 - **API Integration:** RESTful APIs
 
 ### Development Tools
-- **Package Manager:** pnpm
+- **Package Manager:** npm
 - **Version Control:** Git
 - **Code Quality:** ESLint, Prettier
 
@@ -32,7 +32,7 @@ A modern portfolio website built with cutting-edge web technologies.
 - Responsive design optimized for all devices
 - Dark/Light theme toggle with smooth transitions
 - Interactive GitHub activity heatmap
-- Google Maps integration
+- Interactive 3D globe
 - Blog system with SEO optimization
 - Performance optimized with Next.js
 

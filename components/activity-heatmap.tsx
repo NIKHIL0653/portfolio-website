@@ -9,7 +9,29 @@ type ActivityResponse = {
   range: { start: string; end: string }
 }
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
+const fetcher = async (url: string): Promise<ActivityResponse> => {
+  const res = await fetch(url)
+  if (!res.ok) {
+    throw new Error(`Activity fetch failed: ${res.status}`)
+  }
+  return res.json()
+}
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+function formatDateKey(key: string): string {
+  const [year, month, day] = key.split("-").map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}
 
 const WEEK_COL_WIDTH_MOBILE = 18;
 
@@ -42,11 +64,9 @@ export function ActivityHeatmap() {
     let maxVal = 0
     let total = 0
     const days: { date: Date; key: string; val: number }[] = []
-    const todayKey = today.toISOString().slice(0, 10)
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const key = d.toISOString().slice(0, 10)
-      let val = byDate[key] || 0
-      if (key === todayKey && val === 0 && !byDate[key]) val = 1
+      const key = toLocalDateKey(d)
+      const val = byDate[key] || 0
       maxVal = Math.max(maxVal, val)
       total += val
       days.push({ date: new Date(d), key, val })
@@ -132,7 +152,7 @@ export function ActivityHeatmap() {
           <div className="flex flex-col sm:flex-row items-center justify-between mb-6 px-2 sm:px-4 gap-4 sm:gap-0">
             <div className="text-xs sm:text-sm text-muted-foreground text-center sm:text-left">
               {hoveredDay
-                ? `${hoveredDay.contributions} contribution${hoveredDay.contributions !== 1 ? 's' : ''} on ${new Date(hoveredDay.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                ? `${hoveredDay.contributions} contribution${hoveredDay.contributions !== 1 ? 's' : ''} on ${formatDateKey(hoveredDay.date)}`
                 : `Last 365 days`
               }
             </div>

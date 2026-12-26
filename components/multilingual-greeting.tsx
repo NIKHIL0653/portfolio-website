@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const greetings = [
   { text: "Nice to meet you", lang: "English" },
@@ -27,13 +27,12 @@ const greetings = [
 const scrambleChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?~`"
 
 export function MultilingualGreeting() {
-  const [currentIndex, setCurrentIndex] = useState(0)
   const [displayText, setDisplayText] = useState(greetings[0].text)
   const [isScrambling, setIsScrambling] = useState(false)
-  const [displayCount, setDisplayCount] = useState(0)
+  const displayCountRef = useRef(0)
 
   // Custom sequence: English appears after every 2 other languages
-  const getNextIndex = (currentIdx: number, count: number) => {
+  const getNextIndex = (count: number) => {
     // Always start with English (index 0)
     if (count === 0) return 0
     
@@ -56,14 +55,17 @@ export function MultilingualGreeting() {
   }
 
   useEffect(() => {
+    let scrambleInterval: ReturnType<typeof setInterval> | undefined
+
     const interval = setInterval(() => {
+      if (scrambleInterval) clearInterval(scrambleInterval)
       setIsScrambling(true)
 
       // Scrambling phase
       let scrambleCount = 0
       const maxScrambles = 15
 
-      const scrambleInterval = setInterval(() => {
+      scrambleInterval = setInterval(() => {
         if (scrambleCount < maxScrambles) {
           // Generate scrambled text with fixed length (20 characters)
           const scrambled = Array.from(
@@ -75,18 +77,24 @@ export function MultilingualGreeting() {
           scrambleCount++
         } else {
           // Transition to next greeting
-          clearInterval(scrambleInterval)
-          const nextIdx = getNextIndex(currentIndex, displayCount + 1)
-          setCurrentIndex(nextIdx)
+          if (scrambleInterval) {
+            clearInterval(scrambleInterval)
+            scrambleInterval = undefined
+          }
+          const nextCount = displayCountRef.current + 1
+          displayCountRef.current = nextCount
+          const nextIdx = getNextIndex(nextCount)
           setDisplayText(greetings[nextIdx].text)
-          setDisplayCount(prev => prev + 1)
           setIsScrambling(false)
         }
       }, 80)
     }, 3000) // Change every 3 seconds
 
-    return () => clearInterval(interval)
-  }, [currentIndex, displayCount])
+    return () => {
+      clearInterval(interval)
+      if (scrambleInterval) clearInterval(scrambleInterval)
+    }
+  }, [])
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-4 sm:py-6 border-t">

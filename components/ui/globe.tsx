@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { Color, Scene, PerspectiveCamera, Vector3, AmbientLight, DirectionalLight } from "three";
 import ThreeGlobe from "three-globe";
-import { useThree, Canvas, extend } from "@react-three/fiber";
+import { useThree, Canvas, extend, useFrame } from "@react-three/fiber";
 import countries from "@/data/world-countries.json";
 import type { WorldProps, GlobeConfig } from "./globe-types";
 
@@ -316,63 +316,15 @@ function Globe({ data, globeConfig }: WorldProps & { darkMode?: boolean }) {
     };
   }, [gl]);
 
-  // Pulsing effect for Kolkata marker
-  useEffect(() => {
-    if (!globeRef.current) return;
+  // Auto rotation via R3F render loop (avoids redundant RAF and per-frame needsUpdate)
+  const rotationSpeed = globeConfig?.autoRotateSpeed || 0.0015;
+  const shouldAutoRotate = globeConfig?.autoRotate !== false;
 
-    let pulseAnimationId: number;
-    const pulseAnimate = () => {
-      if (globeRef.current) {
-        const time = Date.now() * 0.005; // Control pulse speed
-        const pulseFactor = 1 + Math.sin(time) * 0.2; // Subtle pulsing between 0.8 and 1.2
-
-        // Update Kolkata marker size for pulsing effect
-        const pointsObj = globeRef.current.pointsData();
-        if (pointsObj && pointsObj.children) {
-          const totalDataLength = (data || []).length;
-          const kolkataPoint = pointsObj.children[totalDataLength];
-          if (kolkataPoint && kolkataPoint.scale) {
-            kolkataPoint.scale.setScalar(pulseFactor);
-          }
-        }
-      }
-      pulseAnimationId = requestAnimationFrame(pulseAnimate);
-    };
-    pulseAnimate();
-
-    return () => {
-      if (pulseAnimationId) {
-        cancelAnimationFrame(pulseAnimationId);
-      }
-    };
-  }, [data]);
-
-  // Auto rotation with material consistency
-  useEffect(() => {
-    if (!globeRef.current) return;
-
-    const rotationSpeed = globeConfig?.autoRotateSpeed || 0.0015;
-    const shouldAutoRotate = globeConfig?.autoRotate !== false;
-
-    if (!shouldAutoRotate) return;
-
-    let animationId: number;
-    const animate = () => {
-      if (globeRef.current && autoRotateRef.current) {
-        globeRef.current.rotation.y += rotationSpeed;
-        // Continuously ensure material consistency during auto-rotation
-        ensureMaterialConsistency();
-      }
-      animationId = requestAnimationFrame(animate);
-    };
-    animate();
-
-    return () => {
-      if (animationId) {
-        cancelAnimationFrame(animationId);
-      }
-    };
-  }, [globeConfig]);
+  useFrame(() => {
+    if (shouldAutoRotate && globeRef.current && autoRotateRef.current) {
+      globeRef.current.rotation.y += rotationSpeed;
+    }
+  });
 
   return <threeGlobe ref={globeRef} key={globeConfig.darkMode ? 'dark' : 'light'} />;
 }

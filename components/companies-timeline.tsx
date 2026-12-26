@@ -24,6 +24,28 @@ const companies: Company[] = [
   }
 ]
 
+function CompanyEntry({ company, alignClass }: { company: Company; alignClass: string }) {
+  return (
+    <div className={`max-w-sm ${alignClass} text-center`}>
+      <div className="flex justify-center mb-2">
+        <Image
+          src={company.logo}
+          alt={`${company.name} logo`}
+          width={100}
+          height={100}
+          className={`object-contain ${company.name === 'TCS' ? 'dark:invert' : 'dark:brightness-110 dark:contrast-110'}`}
+        />
+      </div>
+      <p className="text-primary font-medium text-sm mb-1">
+        {company.position}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {company.duration}
+      </p>
+    </div>
+  )
+}
+
 export default function CompaniesTimeline() {
   return (
     <div className="space-y-6">
@@ -44,25 +66,7 @@ export default function CompaniesTimeline() {
                 <div key={`${company.name}-${index}`} className="relative flex items-center min-h-[100px] px-4">
                   {/* Left side content */}
                   <div className="w-1/2 pr-6 text-right">
-                    {isEven && (
-                      <div className="max-w-sm ml-auto text-center">
-                        <div className="flex justify-center mb-2">
-                          <Image
-                            src={company.logo}
-                            alt={`${company.name} logo`}
-                            width={100}
-                            height={100}
-                            className={`object-contain ${company.name === 'TCS' ? 'dark:invert' : 'dark:brightness-110 dark:contrast-110'}`}
-                          />
-                        </div>
-                        <p className="text-primary font-medium text-sm mb-1">
-                          {company.position}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {company.duration}
-                        </p>
-                      </div>
-                    )}
+                    {isEven && <CompanyEntry company={company} alignClass="ml-auto" />}
                   </div>
 
                   {/* Timeline node - centered on the line */}
@@ -72,25 +76,7 @@ export default function CompaniesTimeline() {
 
                   {/* Right side content */}
                   <div className="w-1/2 pl-6 text-left">
-                    {!isEven && (
-                      <div className="max-w-sm mr-auto text-center">
-                        <div className="flex justify-center mb-2">
-                          <Image
-                            src={company.logo}
-                            alt={`${company.name} logo`}
-                            width={100}
-                            height={100}
-                            className={`object-contain ${company.name === 'TCS' ? 'dark:invert' : 'dark:brightness-110 dark:contrast-110'}`}
-                          />
-                        </div>
-                        <p className="text-primary font-medium text-sm mb-1">
-                          {company.position}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {company.duration}
-                        </p>
-                      </div>
-                    )}
+                    {!isEven && <CompanyEntry company={company} alignClass="mr-auto" />}
                   </div>
                 </div>
               );

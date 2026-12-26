@@ -1,6 +1,7 @@
 "use client"
 
 import { ThemeToggle } from "./theme-toggle"
+import { RESUME_URL, SITE_EMAIL } from "@/lib/site-config"
 import { Github, Linkedin, Mail, ChevronDown } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -126,7 +127,7 @@ export function SiteFooter() {
             </div>
             <div className="flex space-x-4 pt-3">
               <a
-                href="mailto:nikhilchoudhary0653@gmail.com"
+                href={`mailto:${SITE_EMAIL}`}
                 className="text-muted-foreground hover:text-foreground transition-colors"
                 aria-label="Email"
               >
@@ -179,7 +180,7 @@ export function SiteFooter() {
                 About
               </Link>
               <a
-                href="https://drive.google.com/file/d/1iAWePU4UtApS1Dx-2Vg7hK3bXRO8rUQy/view?usp=sharing"
+                href={RESUME_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -216,7 +217,7 @@ export function SiteFooter() {
             </p>
             <div className="flex space-x-4 pt-2">
               <a
-                href="mailto:nikhilchoudhary0653@gmail.com"
+                href={`mailto:${SITE_EMAIL}`}
                 className="text-muted-foreground hover:text-foreground transition-colors"
                 aria-label="Email"
               >
@@ -266,7 +267,7 @@ export function SiteFooter() {
                 Contact
               </Link>
               <a
-                href="https://drive.google.com/file/d/1iAWePU4UtApS1Dx-2Vg7hK3bXRO8rUQy/view?usp=sharing"
+                href={RESUME_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors"

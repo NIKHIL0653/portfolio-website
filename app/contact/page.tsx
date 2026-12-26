@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Send, CheckCircle, Github, Linkedin } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { SITE_EMAIL } from "@/lib/site-config"
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -39,13 +40,19 @@ export default function ContactPage() {
     setIsSubmitting(true)
 
     try {
-      const fullPhone = countryCode + phoneNumber
+      const trimmedPhone = phoneNumber.trim()
+      const fullPhone = trimmedPhone ? countryCode + trimmedPhone : ""
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...formData, phone: fullPhone }),
+        body: JSON.stringify({
+          firstName: formData.firstName.trim(),
+          email: formData.email.trim(),
+          message: formData.message.trim(),
+          phone: fullPhone,
+        }),
       })
 
       if (response.ok) {
@@ -64,12 +71,17 @@ export default function ContactPage() {
         setCountryCode("+91")
         setPhoneNumber("")
       } else {
-        throw new Error('Failed to send message')
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || 'Failed to send message')
       }
     } catch (error) {
+      const serverMessage =
+        error instanceof Error && error.message !== 'Failed to send message'
+          ? `${error.message} `
+          : ''
       toast({
         title: "Failed to send message",
-        description: "Please try again later or contact me directly at nikhil0653@gmail.com",
+        description: `${serverMessage}Please try again later or contact me directly at ${SITE_EMAIL}`,
         variant: "destructive",
       })
     } finally {
@@ -251,7 +263,7 @@ export default function ContactPage() {
                   className={`w-full dark:!bg-[#0F0F0F] dark:!text-white dark:!border-zinc-700 bg-white text-black border border-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-900 h-10 text-base font-medium transition-colors ${
                     isFormValid && !isSubmitting ? 'cursor-pointer' : 'cursor-not-allowed'
                   }`}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isFormValid}
                 >
                 {isSubmitting ? (
                   <div className="flex items-center justify-center">

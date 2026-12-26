@@ -1,7 +1,5 @@
 "use client"
 import Link from "next/link"
-import { useState } from "react"
-import { Mail } from "lucide-react"
 
 export function LetsConnect() {
   return (

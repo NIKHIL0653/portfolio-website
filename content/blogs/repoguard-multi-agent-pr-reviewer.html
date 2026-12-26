@@ -1,0 +1,54 @@
+<h1>Building RepoGuard: A Repo-Aware Multi-Agent PR Reviewer with Google ADK and MCP</h1>
+
+<section id="introduction">
+  <p>Most AI code review demos do the exact same thing: paste a <code>git diff</code> into one prompt and ask the model to "find bugs." On a real pull request, that fails in two predictable ways. First, it misses cross-file breaks—like a renamed function parameter that silently breaks callers three directories away. Second, it floods developers with noisy style nits and hallucinated claims until everyone ignores the bot.</p>
+  <p>I built <strong>RepoGuard</strong> to solve both problems using repository intelligence, parallel specialist agents, a strict verifier critic gate, and an automated CI evaluation suite. You can browse the source at <a href="https://github.com/NIKHIL0653/repoguard" target="_blank" rel="noopener noreferrer">github.com/NIKHIL0653/repoguard</a>.</p>
+</section>
+
+<section id="why-diff-only-fails">
+  <h2>Why Diff-Only Reviewers Fail in Production</h2>
+  <p>When a reviewer can only see the changed hunk, it has no grounded evidence about how the changed symbol is used across the codebase:</p>
+  <ul>
+    <li><strong>Blind to callers:</strong> Changing a return shape or default argument looks clean in isolation while breaking callers elsewhere.</li>
+    <li><strong>High false-positive rate:</strong> Without re-reading actual surrounding lines, models invent missing null checks or flag intentional abstractions.</li>
+    <li><strong>Wasted tokens on easy checks:</strong> Running your most expensive reasoning model for every formatting or triage step kills cost efficiency.</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>How RepoGuard Works End to End</h2>
+  <p>RepoGuard splits the problem into four Clean Architecture layers: pure Pydantic v2 domain contracts, an AST-backed MCP infrastructure layer, a Google ADK multi-agent pipeline, and a delivery/observability layer.</p>
+  <ol>
+    <li><strong>Safe Diff Extraction:</strong> <code>git_diff.py</code> runs list-argument subprocesses (never <code>shell=True</code>) to parse unified diffs into structured <code>DiffHunk</code> objects.</li>
+    <li><strong>AST Call-Graph Indexing:</strong> <code>ast_indexer.py</code> parses Python files into immutable <code>SymbolNode</code> definitions and <code>CallEdge</code> references stored in SQLite with FTS5 lexical search.</li>
+    <li><strong>Read-Only MCP Tooling:</strong> Rather than stuffing whole files into prompts, agents query bounded MCP tools—<code>get_symbol_callers</code>, <code>get_symbol_definition</code>, <code>find_related_tests</code>, and <code>read_file_slice</code> (capped at <code>MAX_SLICE_LINES = 120</code> with <code>is_relative_to</code> path-traversal protection).</li>
+    <li><strong>Multi-Agent Pipeline (Google ADK):</strong> A <code>SequentialAgent</code> runs triage and context retrieval first, then hands off to a <code>ParallelAgent</code> fan-out of three specialists:
+      <ul>
+        <li><code>LogicContractAgent</code> (strong model): checks cross-file contracts and broken invariants.</li>
+        <li><code>SecurityAgent</code> (fast model): flags injection, traversal, and auth pitfalls.</li>
+        <li><code>TestCoverageAgent</code> (fast model): identifies missing tests for risky branches.</li>
+      </ul>
+    </li>
+    <li><strong>Verifier Critic Gate:</strong> Before any comment hits GitHub, <code>VerifierAgent</code> re-reads the actual source lines via MCP. It rejects style nits, duplicates, and unsupported claims, and attaches grounded <code>EvidenceRef</code> snippets to everything it keeps.</li>
+  </ol>
+</section>
+
+<section id="cost-and-fail-fast">
+  <h2>Cost-Aware Routing and Fail-Fast Guards</h2>
+  <p>Not every agent needs a frontier reasoning model. RepoGuard routes triage, context retrieval, security scans, and test-gap detection to a fast model, reserving the stronger model strictly for contract reasoning and verification.</p>
+  <p>It also tracks token, USD, and tool-call budgets inside each run, fails immediately on permanent errors (<code>401</code>/<code>403</code>/<code>404</code>/<code>410</code>) instead of burning retries, and supports provider failover across Vertex AI and NVIDIA Build/Gemini API.</p>
+</section>
+
+<section id="github-adapter">
+  <h2>Publishing Clean GitHub PR Reviews</h2>
+  <p>Posting comments to the GitHub PR Reviews API has a subtle trap: inline comments on lines outside the diff fail with HTTP <code>422</code>. RepoGuard's <code>github_adapter.py</code> separates in-diff inline comments from cross-file summary findings and validates <code>suggestion</code> blocks so broken prose or <code>@@</code> markers never corrupt a PR thread.</p>
+</section>
+
+<section id="observability-and-evals">
+  <h2>Observability and the CI Eval Gate</h2>
+  <p>Every span, tool call, latency, token count, and noise-suppression metric (<code>accepted_findings</code>, <code>rejected_findings</code>, <code>noise_suppression_rate</code>, <code>estimated_cost_usd</code>) streams to <strong>Langfuse v5</strong> alongside structured JSON logs carrying <code>request_id</code>, <code>latency_ms</code>, and <code>error_code</code>.</p>
+  <p>In GitHub Actions, code and prompt changes run through <code>ruff</code>, <code>pytest</code>, and a live <strong>LLM Eval Gate</strong> against golden PR fixtures—including clean negative-control PRs that measure False-Positive Rate before merging. Docs-only pushes skip live evals so CI credits aren't wasted.</p>
+  <blockquote>
+    <p>A code review agent earns trust by what it refuses to post. Pairing cross-file AST context with a grounded verifier critic gate turns noisy LLM output into signal engineers actually read.</p>
+  </blockquote>
+</section>

@@ -11,8 +11,8 @@ export type BlogPostMeta = {
   category: 'Development' | 'AI/ML' | 'Blogging'
 }
 
-// Blog posts metadata - content loaded from HTML files
-export const posts: BlogPostMeta[] = [
+// Blog posts metadata - content loaded from HTML files (sorted newest first)
+const rawPosts: BlogPostMeta[] = [
   {
     slug: "next-project",
     title: "Why Your Next Project Should Be a Blog",
@@ -120,8 +120,69 @@ export const posts: BlogPostMeta[] = [
     image: "/images/blog/singapore-hero.jpg",
     imageAlt: "An F1 car racing at the Singapore Grand Prix",
     category: "AI/ML"
+  },
+  {
+    slug: "adaptive-inference-mcp-tool-gateway",
+    title: "Adaptive LLM Inference Routing and Read-Only MCP Ops Gateways",
+    excerpt: "Designing an OpenAI-compatible serving gateway with Clean Architecture, thread-safe circuit-breaker failover, GCP IAM/ADC auth, and 5 read-only FastMCP operational tools.",
+    date: "2026-04-22",
+    author: "Nikhil Choudhary",
+    tags: ["FastMCP", "Inference", "Circuit Breaker", "Clean Architecture", "GCP", "Python"],
+    readTime: "6 min read",
+    image: "/images/blog/inference.jpg",
+    imageAlt: "Inference",
+    category: "AI/ML"
+  },
+  {
+    slug: "ci-llm-eval-gates-and-observability",
+    title: "Shipping AI Without Vibes: CI LLM Eval Gates, Negative Controls, and OTel Tracing",
+    excerpt: "Practical lessons from gating multi-agent, RAG, and NL2SQL systems in GitHub Actions with offline checks, negative-control PRs, and zero-overhead Langfuse v5 tracing.",
+    date: "2026-07-14",
+    author: "Nikhil Choudhary",
+    tags: ["LLM Evals", "Observability", "Langfuse", "CI/CD", "AI Engineering"],
+    readTime: "5 min read",
+    image: "/images/blog/observability.jpg",
+    imageAlt: "Observability",
+    category: "AI/ML"
+  },
+  {
+    slug: "finquery-langgraph-nl2sql-agent",
+    title: "Building FinQuery: A Guardrailed LangGraph NL2SQL Agent on BigQuery",
+    excerpt: "How Schema RAG, single-call Plan-and-Route (3→1 LLM calls), Human-in-the-Loop clarification, and deterministic sqlglot AST guardrails power a safe analytics agent on Cloud Run.",
+    date: "2026-09-28",
+    author: "Nikhil Choudhary",
+    tags: ["LangGraph", "NL2SQL", "BigQuery", "sqlglot", "Schema RAG", "AI Agents"],
+    readTime: "7 min read",
+    image: "/images/blog/finquery.jpg",
+    imageAlt: "Conversational Analytics",
+    category: "AI/ML"
+  },
+  {
+    slug: "workspace-rag-production-crag",
+    title: "Inside Workspace RAG: Production Corrective RAG with Semantic Caching and Failover",
+    excerpt: "Deep dive into incremental Google Drive sync, contextual embeddings, pgvector HNSW + FTS hybrid search, sub-5ms two-tier caching, and multi-provider failover on Cloud Run.",
+    date: "2026-11-11",
+    author: "Nikhil Choudhary",
+    tags: ["CRAG", "RAG", "pgvector", "Cohere", "Cloud Run", "Langfuse"],
+    readTime: "7 min read",
+    image: "/images/blog/rag.jpg",
+    imageAlt: "RAG Pipeline",
+    category: "AI/ML"
+  },
+  {
+    slug: "repoguard-multi-agent-pr-reviewer",
+    title: "Building RepoGuard: A Repo-Aware Multi-Agent PR Reviewer with Google ADK and MCP",
+    excerpt: "Catching cross-file bugs and suppressing false positives on GitHub PRs using AST + SQLite FTS5 call graphs, read-only MCP tools, parallel Google ADK agents, and a Verifier Critic Gate.",
+    date: "2026-12-18",
+    author: "Nikhil Choudhary",
+    tags: ["Google ADK", "MCP", "Multi-Agent", "AST", "Code Review", "Langfuse"],
+    readTime: "8 min read",
+    image: "/images/blog/repo_guard.jpg",
+    imageAlt: "Repo Aware Code Assistant",
+    category: "AI/ML"
   }
 ]
 
-
-
+export const posts: BlogPostMeta[] = [...rawPosts].sort((a, b) =>
+  b.date.localeCompare(a.date)
+)

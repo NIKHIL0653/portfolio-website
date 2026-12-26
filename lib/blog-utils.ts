@@ -1,20 +1,24 @@
 import fs from 'fs'
 import path from 'path'
 
-const contentDirectory = path.join(process.cwd(), 'content/blogs')
+const contentDirectory = path.resolve(process.cwd(), 'content/blogs')
 
+function resolveBlogPath(slug: string): string | null {
+  const filePath = path.resolve(contentDirectory, `${slug}.html`)
+  if (!filePath.startsWith(`${contentDirectory}${path.sep}`)) {
+    return null
+  }
+  return filePath
+}
 
 export async function getBlogContent(slug: string) {
   try {
-    const filePath = path.join(contentDirectory, `${slug}.html`)
-
-    if (!fs.existsSync(filePath)) {
+    const filePath = resolveBlogPath(slug)
+    if (!filePath || !fs.existsSync(filePath)) {
       return null
     }
 
     const fileContents = fs.readFileSync(filePath, 'utf8')
-
-    // Return HTML content directly without any processing
     return fileContents
   } catch (error) {
     console.error(`Error reading blog content for slug: ${slug}`, error)
@@ -27,7 +31,7 @@ export function getAllBlogSlugs() {
     if (!fs.existsSync(contentDirectory)) {
       return []
     }
-    
+
     const files = fs.readdirSync(contentDirectory)
     return files
       .filter(file => file.endsWith('.html'))
@@ -40,45 +44,27 @@ export function getAllBlogSlugs() {
 
 // Helper function to format date with ordinal suffix (1st, 2nd, 3rd, 4th, etc.)
 export function formatDateWithOrdinal(dateString: string): string {
-  const date = new Date(dateString)
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString)
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateString)
   const day = date.getDate()
   const month = date.toLocaleDateString('en-GB', { month: 'long' })
   const year = date.getFullYear()
-  
-  const getOrdinalSuffix = (day: number): string => {
-    if (day >= 11 && day <= 13) {
+
+  const getOrdinalSuffix = (d: number): string => {
+    if (d >= 11 && d <= 13) {
       return 'th'
     }
-    switch (day % 10) {
+    switch (d % 10) {
       case 1: return 'st'
       case 2: return 'nd'
       case 3: return 'rd'
       default: return 'th'
     }
   }
-  
-  return `${day}${getOrdinalSuffix(day)} ${month} ${year}`
-}
 
-export async function getBlogPostWithContent(slug: string) {
-  try {
-    const filePath = path.join(contentDirectory, `${slug}.html`)
-    
-    if (!fs.existsSync(filePath)) {
-      return null
-    }
-    
-    const fileContents = fs.readFileSync(filePath, 'utf8')
-    
-    // Return HTML content directly (no conversion needed)
-    return {
-      slug,
-      content: fileContents
-    }
-  } catch (error) {
-    console.error(`Error reading blog post: ${slug}`, error)
-    return null
-  }
+  return `${day}${getOrdinalSuffix(day)} ${month} ${year}`
 }
 
 

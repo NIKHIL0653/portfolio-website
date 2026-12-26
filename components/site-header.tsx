@@ -9,8 +9,8 @@ import {
   Github,
   Linkedin,
 } from "lucide-react"
-import { useTheme } from "./theme-provider"
 import { ThemeToggle } from "./theme-toggle"
+import { RESUME_URL, SITE_EMAIL } from "@/lib/site-config"
 
 // New Twitter (X) Logo Component
 function XLogo({ size = 16, className = "" }) {
@@ -51,8 +51,6 @@ function HamburgerIcon({ isOpen }: { isOpen: boolean }) {
 }
 
 
-const RESUME_URL = process.env.NEXT_PUBLIC_RESUME_URL
-
 export function SiteHeader() {
   const pathname = usePathname()
   const hasResume = Boolean(RESUME_URL)
@@ -81,7 +79,7 @@ export function SiteHeader() {
   ]
 
   const socialLinks = [
-    { href: "mailto:nikhil0653@example.com", icon: Mail, label: "Email" },
+    { href: `mailto:${SITE_EMAIL}`, icon: Mail, label: "Email" },
     { href: "https://x.com/Nikhil0653", icon: XLogo, label: "Twitter" },
     { href: "https://github.com/Nikhil0653", icon: Github, label: "GitHub" },
     {
@@ -154,15 +152,21 @@ export function SiteHeader() {
             </div>
 
             <div className="flex items-center">
-              <Button asChild className="rounded-full font-medium" disabled={!hasResume}>
-                <a
-                  href={hasResume ? RESUME_URL : "#"}
-                  target={hasResume ? "_blank" : "_self"}
-                  rel="noopener noreferrer"
-                >
+              {hasResume ? (
+                <Button asChild className="rounded-full font-medium">
+                  <a
+                    href={RESUME_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Resume
+                  </a>
+                </Button>
+              ) : (
+                <Button className="rounded-full font-medium" disabled>
                   Resume
-                </a>
-              </Button>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -219,23 +223,31 @@ export function SiteHeader() {
             <div className="mt-16 pb-4 px-2">
               {/* Mobile Resume Button */}
               <div className="px-2 mt-4">
-                <Button
-                  asChild
-                  variant="default"
-                  disabled={!hasResume}
-                  // ✅ MODIFIED 3: Changed rounded-md to rounded
-                  className="w-full rounded mb-4 py-3 h-10 backdrop-blur-sm border border-border"
-                  title="View Resume"
-                >
-                  <a
-                    href={hasResume ? RESUME_URL : "#"}
-                    target={hasResume ? "_blank" : "_self"}
-                    rel="noopener noreferrer"
-                    onClick={closeMobileMenu}
+                {hasResume ? (
+                  <Button
+                    asChild
+                    variant="default"
+                    className="w-full rounded mb-4 py-3 h-10 backdrop-blur-sm border border-border"
+                    title="View Resume"
+                  >
+                    <a
+                      href={RESUME_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={closeMobileMenu}
+                    >
+                      Resume
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="default"
+                    disabled
+                    className="w-full rounded mb-4 py-3 h-10 backdrop-blur-sm border border-border"
                   >
                     Resume
-                  </a>
-                </Button>
+                  </Button>
+                )}
               </div>
 
               <nav aria-label="Mobile navigation">
@@ -275,12 +287,13 @@ export function SiteHeader() {
                       <div className="grid grid-cols-2 gap-2">
                         {socialLinks.map((social) => {
                           const IconComponent = social.icon
+                          const isMailto = social.href.startsWith("mailto:")
                           return (
                             <a
                               key={social.label}
                               href={social.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              target={isMailto ? undefined : "_blank"}
+                              rel={isMailto ? undefined : "noopener noreferrer"}
                               className="flex items-center justify-center gap-2 w-full h-10 rounded-md backdrop-blur-sm border border-border hover:bg-blue-500 hover:text-white hover:border-blue-500 transition-all duration-200 shadow-sm hover-md"
                               onClick={closeMobileMenu}
                             >

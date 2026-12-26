@@ -1,10 +1,9 @@
 "use client"
 
-import type { Metadata } from "next"
 import CompaniesTimeline from "../../components/companies-timeline"
 import dynamic from 'next/dynamic'
-import { useTheme } from "next-themes"
-import { useState, useEffect } from "react"
+import { useTheme } from "@/components/theme-provider"
+import { useState, useEffect, useMemo } from "react"
 import { Globe as GlobeIcon } from "lucide-react"
 
 // Dynamically import the World component
@@ -23,36 +22,27 @@ const World = dynamic(
   }
 );
 
+const LOCATION_DATA = [{
+  order: 1,
+  startLat: 22.5726,
+  startLng: 88.3639,
+  endLat: 22.5726,
+  endLng: 88.3639,
+  arcAlt: 0.005,
+  color: '#FF4444'
+}];
+
 export default function AboutPage() {
-  const { theme } = useTheme();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { actualTheme } = useTheme();
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!isMounted) return;
+  const isDarkMode = actualTheme === "dark";
 
-    const checkDarkMode = () => {
-      const isDark = theme === "dark" ||
-        (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      setIsDarkMode(isDark);
-    };
-
-    checkDarkMode();
-
-    // Listen for system theme changes
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => checkDarkMode();
-    mediaQuery.addListener(handleChange);
-
-    return () => mediaQuery.removeListener(handleChange);
-  }, [theme, isMounted]);
-
-
-  const globeConfig = {
+  const globeConfig = useMemo(() => ({
     pointSize: 4,
     atmosphereColor: "#00000000",
     showAtmosphere: false,
@@ -64,17 +54,9 @@ export default function AboutPage() {
     shininess: isDarkMode ? 5 : 15,
     autoRotate: true,
     autoRotateSpeed: 0.003
-  };
+  }), [isDarkMode]);
 
-  const locationData = [{
-    order: 1,
-    startLat: 22.5726,
-    startLng: 88.3639,
-    endLat: 22.5726,
-    endLng: 88.3639,
-    arcAlt: 0.005,
-    color: '#FF4444'
-  }];
+  const locationData = LOCATION_DATA;
   
   return (
     <main className="min-h-dvh flex flex-col bg-[#fafafa] dark:bg-[#121212]">

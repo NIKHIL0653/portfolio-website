@@ -524,7 +524,7 @@ footer * {
   margin: 1.5rem 0 !important;
   box-shadow: var(--shadow-card) !important;
   position: relative !important;
-  font-family: "__X_400de2-400", monospace !important;
+  font-family: monospace !important;
   font-size: 0.875rem !important;
   line-height: 1.5 !important;
   white-space: pre !important;
@@ -601,7 +601,7 @@ footer * {
   position: absolute !important;
   top: -0.5rem !important;
   left: 1rem !important;
-  font-family: "__X_400de2-400", sans-serif !important;
+  font-family: sans-serif !important;
 }
 
 .dark .blog-content blockquote {
@@ -1313,7 +1313,7 @@ footer * {
 
 /* Blog post title specific font */
 .blog-post-title {
-  font-family: "__fontHeading_9cf113", sans-serif !important;
+  font-family: sans-serif !important;
 }
 
 /* Blog client page card dark mode border and glow - subtle dark gray */

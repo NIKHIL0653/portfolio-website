@@ -1,58 +1,48 @@
 import type { NextRequest } from "next/server"
 
-type Map = Record<string, number>
+type ActivityMap = Record<string, number>
 const DAYS = 365
+const GITHUB_TIMEOUT_MS = 5000
+const REVALIDATE_SECONDS = 3600
 
 export async function GET(_req: NextRequest) {
-  // Quick check for debugging
-  console.log("Activity endpoint hit")
+  const token = process.env.GITHUB_TOKEN
+  const username = process.env.GITHUB_USERNAME
 
-  console.log("GitHub token available:", !!process.env.GITHUB_TOKEN)
-  console.log("GitHub username:", process.env.GITHUB_USERNAME)
-
-  const gh = await Promise.resolve(getGitHubActivity())
-
-  const sources = {
-    github: gh || undefined,
-  }
-  const byDate: Map = {}
-
-  // Merge activity data by date
-  if (sources.github) {
-    for (const [k, v] of Object.entries(sources.github)) byDate[k] = (byDate[k] || 0) + v
+  if (!token || !username) {
+    return Response.json(
+      { error: "Activity service is not configured" },
+      { status: 503 }
+    )
   }
 
-  console.log("Total activity entries:", Object.keys(byDate).length)
-
-  if (Object.keys(byDate).length === 0) {
-    console.log("No activity found - check credentials")
+  const gh = await getGitHubActivity(token, username)
+  if (!gh) {
+    return Response.json(
+      { error: "Failed to fetch GitHub activity" },
+      { status: 502 }
+    )
   }
 
   const end = new Date().toISOString().slice(0, 10)
   const start = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10)
 
-  return Response.json({ byDate, sources, range: { start, end } }, { status: 200 })
-}
-
-// Helper to check if promise resolved
-function isFulfilled<T>(r: PromiseSettledResult<T>): r is PromiseFulfilledResult<T> {
-  return r.status === "fulfilled"
+  return Response.json(
+    { byDate: gh, sources: { github: gh }, range: { start, end } },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": `public, s-maxage=${REVALIDATE_SECONDS}, stale-while-revalidate=600`,
+      },
+    }
+  )
 }
 
 // Fetch GitHub contribution data
-async function getGitHubActivity(): Promise<Map> {
-  const token = process.env.GITHUB_TOKEN
-  const username = process.env.GITHUB_USERNAME
-
-  console.log("GitHub token found:", !!token)
-  console.log("Username:", username)
-
-  if (!token || !username) {
-    console.log("Missing GitHub setup")
-    return {}
-  }
-
-  // GraphQL query for contributions
+async function getGitHubActivity(
+  token: string,
+  username: string
+): Promise<ActivityMap | null> {
   const query = `
     query($login:String!) {
       user(login:$login) {
@@ -76,27 +66,23 @@ async function getGitHubActivity(): Promise<Map> {
         "User-Agent": "portfolio-site",
       },
       body: JSON.stringify({ query, variables: { login: username } }),
-      cache: "no-store",
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     })
 
-    console.log("GitHub API status:", res.status)
-
     if (!res.ok) {
-      const errorText = await res.text()
-      console.log("GitHub API failed:", res.statusText, errorText)
-      return {}
+      console.error("GitHub API failed with status:", res.status)
+      return null
     }
 
     const json = await res.json()
 
     if (json.errors) {
-      console.log("GraphQL errors:", json.errors)
-      return {}
+      console.error("GitHub GraphQL errors:", json.errors)
+      return null
     }
 
-    // Parse the contribution data
     const weeks = json?.data?.user?.contributionsCollection?.contributionCalendar?.weeks || []
-    const map: Map = {}
+    const map: ActivityMap = {}
     for (const w of weeks) {
       for (const d of w.contributionDays) {
         const dateKey = d.date.slice(0, 10)
@@ -104,11 +90,10 @@ async function getGitHubActivity(): Promise<Map> {
       }
     }
 
-    console.log("GitHub entries found:", Object.keys(map).length)
     return map
   } catch (error) {
     console.error("GitHub fetch failed:", error)
-    return {}
+    return null
   }
 }
 

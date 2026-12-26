@@ -85,7 +85,7 @@ export function ProjectsSection() {
     <section id="projects" onClick={handleSectionClick}>
       <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-min grid-flow-dense">
         {projects.map((p, index) => {
-          const gridClasses = gridPatterns[index]
+          const gridClasses = gridPatterns[index] ?? ""
           const heightClass = cardHeights[index]
 
           return (

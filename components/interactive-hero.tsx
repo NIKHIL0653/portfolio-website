@@ -40,7 +40,6 @@ setIsMobile(window.innerWidth < 768)
 }
 
 const isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
-const isMobileLocal = window.innerWidth < 768
 
 // Twinkling Dots Animation (replacing the warp speed)
 const STAR_COLOR = isDark ? "#ffffff" : "#111111"
@@ -60,14 +59,11 @@ type Star = {
   v: number
   twinkleOffset: number
   twinkleSpeed: number
-  visible: boolean
-  visibilityTimer: number
-  visibilityDuration: number
 }
 
 const rand = (min: number, max: number) => Math.random() * (max - min) + min
 
-const stars: Star[] = Array.from({ length: count }, (_, i) => ({
+const stars: Star[] = Array.from({ length: count }, () => ({
   x: Math.random() * width,
   y: Math.random() * height,
   r: rand(STAR_MIN, STAR_MAX),
@@ -75,9 +71,6 @@ const stars: Star[] = Array.from({ length: count }, (_, i) => ({
   v: rand(0.7, 1.5) * SPEED,
   twinkleOffset: Math.random() * Math.PI * 4, // Random phase offset for each star
   twinkleSpeed: rand(0.8, 1.2), // Slight variation in twinkle speed
-  visible: Math.random() > 0.3, // 70% chance to start visible
-  visibilityTimer: rand(2, 8), // Random initial timer 2-8 seconds
-  visibilityDuration: rand(3, 10) // Duration when visible/invisible 3-10 seconds
 }))
 
 resize()
@@ -151,14 +144,18 @@ return () => clearInterval(typeInterval)
 }, [])
 
 useEffect(() => {
+  let swapTimeout: ReturnType<typeof setTimeout> | undefined
   const specialtyInterval = setInterval(() => {
     setIsAnimating(true)
-    setTimeout(() => {
+    swapTimeout = setTimeout(() => {
       setCurrentSpecialty((prev) => (prev + 1) % specialties.length)
       setIsAnimating(false)
     }, 300) // Half of transition duration
   }, 4000)
-  return () => clearInterval(specialtyInterval)
+  return () => {
+    clearInterval(specialtyInterval)
+    if (swapTimeout) clearTimeout(swapTimeout)
+  }
 }, [specialties.length])
 
   useEffect(() => {

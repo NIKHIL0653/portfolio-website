@@ -155,11 +155,6 @@ export function ThemeProvider({
     actualTheme,
   }
 
-  // Prevent flash of wrong theme
-  if (!isMounted) {
-    return <div style={{ visibility: "hidden" }}>{children}</div>
-  }
-
   return (
     <ThemeProviderContext.Provider {...props} value={value}>
       {children}

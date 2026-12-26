@@ -3,10 +3,60 @@
 import Link from "next/link"
 import Image from "next/image"
 import { useState, useMemo } from "react"
-import { posts } from "@/data/blogs"
+import { posts, type BlogPostMeta } from "@/data/blogs"
 import { BlogFilters } from "@/components/blog-filters"
 
 type Category = 'All Posts' | 'Development' | 'AI/ML' | 'Blogging'
+
+function formatPostDate(dateString: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString)
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateString)
+  const day = date.getDate()
+  const month = date.toLocaleString('en-US', { month: 'short' })
+  const year = date.getFullYear().toString().slice(-2)
+  return `${day} ${month} ${year}`
+}
+
+function PostCard({ post, className }: { post: BlogPostMeta; className?: string }) {
+  return (
+    <div className={className}>
+      <Link href={`/blog/${post.slug}`} className="block group">
+        <article className="space-y-3">
+          {post.image && (
+            <div className="relative aspect-[16/9] w-full rounded-lg overflow-hidden">
+              <Image
+                src={post.image}
+                alt={post.imageAlt || post.title}
+                fill
+                className="object-cover transition-opacity duration-500"
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-0"></div>
+            </div>
+          )}
+          <div className="space-y-3 px-4 transition-colors duration-300">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground font-medium transition-colors duration-300 group-hover:text-foreground">
+                {post.category}
+              </span>
+              <time className="text-xs text-muted-foreground transition-colors duration-300 group-hover:text-foreground">
+                {formatPostDate(post.date)}
+              </time>
+            </div>
+            <h3 className="blog-post-title text-xl font-semibold leading-tight text-foreground transition-colors duration-300 group-hover:text-primary line-clamp-2">
+              {post.title}
+            </h3>
+            <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 transition-colors duration-300 group-hover:text-foreground">
+              {post.excerpt}
+            </p>
+          </div>
+        </article>
+      </Link>
+    </div>
+  )
+}
 
 export default function BlogIndexPageClient() {
   const [activeCategory, setActiveCategory] = useState<Category>('All Posts')
@@ -22,14 +72,6 @@ export default function BlogIndexPageClient() {
   const handleFilterChange = (category: Category) => {
     setActiveCategory(category)
     setShowMobileCategoryModal(false)
-  }
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    const day = date.getDate()
-    const month = date.toLocaleString('en-US', { month: 'short' })
-    const year = date.getFullYear().toString().slice(-2)
-    return `${day} ${month} ${year}`
   }
 
   const isAllPostsView = activeCategory === 'All Posts'
@@ -163,7 +205,7 @@ export default function BlogIndexPageClient() {
                                 {filteredPosts[0].category}
                               </span>
                               <time className="text-xs text-muted-foreground transition-colors duration-300 group-hover:text-foreground">
-                                {formatDate(filteredPosts[0].date)}
+                                {formatPostDate(filteredPosts[0].date)}
                               </time>
                             </div>
                             <h2 className="blog-post-title text-xl font-semibold leading-tight text-foreground transition-colors duration-300 group-hover:text-primary">
@@ -203,40 +245,7 @@ export default function BlogIndexPageClient() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 pt-4 pb-4 gap-y-10">
                     {displayPosts.map((post) => (
-                      <div key={post.slug} className="relative z-10">
-                        <Link href={`/blog/${post.slug}`} className="block group">
-                          <article className="space-y-3">
-                            {post.image && (
-                              <div className="relative aspect-[16/9] w-full rounded-lg overflow-hidden">
-                                <Image
-                                  src={post.image}
-                                  alt={post.imageAlt || post.title}
-                                  fill
-                                  className="object-cover transition-opacity duration-500"
-                                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-0"></div>
-                              </div>
-                            )}
-                            <div className="space-y-3 px-4 transition-colors duration-300">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs text-muted-foreground font-medium transition-colors duration-300 group-hover:text-foreground">
-                                  {post.category}
-                                </span>
-                                <time className="text-xs text-muted-foreground transition-colors duration-300 group-hover:text-foreground">
-                                  {formatDate(post.date)}
-                                </time>
-                              </div>
-                              <h3 className="blog-post-title text-xl font-semibold leading-tight text-foreground transition-colors duration-300 group-hover:text-primary line-clamp-2">
-                                {post.title}
-                              </h3>
-                              <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 transition-colors duration-300 group-hover:text-foreground">
-                                {post.excerpt}
-                              </p>
-                            </div>
-                          </article>
-                        </Link>
-                      </div>
+                      <PostCard key={post.slug} post={post} className="relative z-10" />
                     ))}
                   </div>
                 </div>
@@ -264,40 +273,7 @@ export default function BlogIndexPageClient() {
                 <div className="p-3 relative z-10">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
                     {displayPosts.map((post) => (
-                      <div key={post.slug}>
-                        <Link href={`/blog/${post.slug}`} className="block group">
-                          <article className="space-y-3">
-                            {post.image && (
-                              <div className="relative aspect-[16/9] w-full rounded-lg overflow-hidden">
-                                <Image
-                                  src={post.image}
-                                  alt={post.imageAlt || post.title}
-                                  fill
-                                  className="object-cover transition-opacity duration-500"
-                                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-0"></div>
-                              </div>
-                            )}
-                            <div className="space-y-3 px-4 transition-colors duration-300">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs text-muted-foreground font-medium transition-colors duration-300 group-hover:text-foreground">
-                                  {post.category}
-                                </span>
-                                <time className="text-xs text-muted-foreground transition-colors duration-300 group-hover:text-foreground">
-                                  {formatDate(post.date)}
-                                </time>
-                              </div>
-                              <h3 className="blog-post-title text-xl font-semibold leading-tight text-foreground transition-colors duration-300 group-hover:text-primary line-clamp-2">
-                                {post.title}
-                              </h3>
-                              <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 transition-colors duration-300 group-hover:text-foreground">
-                                {post.excerpt}
-                              </p>
-                            </div>
-                          </article>
-                        </Link>
-                      </div>
+                      <PostCard key={post.slug} post={post} />
                     ))}
                   </div>
                 </div>

@@ -1,0 +1,38 @@
+<h1>Shipping AI Without Vibes: CI LLM Eval Gates, Negative Controls, and OTel Tracing</h1>
+
+<section id="introduction">
+  <p>Every engineer who has shipped an LLM feature knows how fragile "looks good in my terminal" really is. A two-line prompt tweak can improve one edge case while quietly breaking three others, doubling latency, or spiking false positives. Across <strong>RepoGuard</strong>, <strong>Workspace RAG</strong>, <strong>FinQuery</strong>, and <strong>infer-mcp-gateway</strong>, the single biggest upgrade to reliability was treating evals and observability like real CI/CD gates instead of optional afterthoughts.</p>
+</section>
+
+<section id="two-stage-evals">
+  <h2>Split Evaluations into Offline and Live Gates</h2>
+  <p>Running live LLM calls for every tiny test wastes time and API credits. A clean two-stage structure works much better:</p>
+  <ol>
+    <li><strong>Offline Gate (&lt; 1 second, $0 LLM cost):</strong> Tests deterministic components on every push—AST SQL guardrails, Schema RAG recall, path-traversal checks, Pydantic schema validation, and circuit-breaker transitions.</li>
+    <li><strong>Live Eval Gate (Golden Dataset):</strong> Runs real prompts end to end against curated scenarios and scores them deterministically plus with LLM-as-a-Judge checks against explicit thresholds:
+      <ul>
+        <li><strong>Workspace RAG:</strong> faithfulness &ge; 0.80, relevance &ge; 0.75, correctness &ge; 0.75.</li>
+        <li><strong>FinQuery (NL2SQL):</strong> 100% SQL guardrail block rate, intent accuracy, execution accuracy, narrative grounding (1–5), and P95 latency budgets.</li>
+        <li><strong>RepoGuard:</strong> precision, recall, cross-file evidence rate, and cost per PR.</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+<section id="negative-controls">
+  <h2>Always Include Negative Controls</h2>
+  <p>One lesson learned the hard way while building RepoGuard: if your golden suite only contains buggy PRs, you will accidentally optimize your agent to nitpick everything. Adding <strong>clean negative-control PRs</strong> directly measures False-Positive Rate—so a prompt change that starts inventing bugs on healthy code fails the CI gate immediately.</p>
+  <p>The same idea applies to RAG (out-of-domain questions that must trigger a safe fallback instead of hallucination) and NL2SQL (ambiguous questions that must trigger Human-in-the-Loop clarification instead of guessing a column).</p>
+</section>
+
+<section id="save-credits-and-zero-latency">
+  <h2>Keep CI Fast and Tracing Free of Latency Overhead</h2>
+  <ul>
+    <li><strong>Use <code>paths-ignore</code> on live eval jobs:</strong> README, docs, and asset commits never need to burn LLM tokens in GitHub Actions.</li>
+    <li><strong>Flush telemetry off the critical path:</strong> In FastAPI, emitting <strong>Langfuse v5 OpenTelemetry</strong> spans inside <code>BackgroundTasks</code> keeps user-perceived latency impact at <strong>0 ms</strong> while preserving exact token, cost, and model attribution per <code>trace_id</code>.</li>
+    <li><strong>Fail gracefully when keys are unset:</strong> Observability should never crash local dev or a unit-test suite simply because a telemetry API key is missing.</li>
+  </ul>
+  <blockquote>
+    <p>Good AI engineering looks remarkably similar to good software engineering: clear invariants, small deterministic gates before expensive checks, measurable regressions, and structured traces when something goes wrong.</p>
+  </blockquote>
+</section>

@@ -7,6 +7,7 @@ import "../styles/blog-article.css"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/toaster"
 import { Analytics } from '@vercel/analytics/react'
 
 export const metadata: Metadata = {
@@ -27,14 +28,20 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased dark`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased dark`} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k='portfolio-theme';var t=localStorage.getItem(k)||'dark';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(d?'dark':'light');}catch(e){}})();`,
+          }}
+        />
       </head>
       <body className="bg-background text-foreground font-sans">
         <ThemeProvider defaultTheme="dark" storageKey="portfolio-theme">
           <SiteHeader />
-          <main>{children}</main>
+          <div>{children}</div>
+          <Toaster />
           <Analytics />
           <SiteFooter />
         </ThemeProvider>

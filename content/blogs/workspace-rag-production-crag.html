@@ -1,0 +1,64 @@
+<h1>Inside Workspace RAG: Production Corrective RAG with Semantic Caching and Failover</h1>
+
+<section id="introduction">
+  <p>Getting a basic RAG prototype to answer one question about a PDF takes twenty minutes. Keeping a RAG system accurate, fast, cheap, and fresh over a living Google Workspace takes much more engineering. Documents get edited or deleted, users ask the same question five different ways, and upstream LLM APIs occasionally throttle or go down.</p>
+  <p>I built <strong>Workspace RAG</strong> as an end-to-end production <strong>Corrective RAG (CRAG)</strong> system deployed on Google Cloud Run. You can inspect the code at <a href="https://github.com/NIKHIL0653/Workspace-RAG" target="_blank" rel="noopener noreferrer">github.com/NIKHIL0653/Workspace-RAG</a> or try the live deployment on <a href="https://workspace-rag-api-249594702657.us-central1.run.app/" target="_blank" rel="noopener noreferrer">Cloud Run</a>.</p>
+</section>
+
+<section id="zero-stale-ingestion">
+  <h2>1. Zero-Stale Ingestion and Contextual Embeddings</h2>
+  <p>Stale chunks quietly destroy trust in enterprise RAG. Workspace RAG handles ingestion in three steps:</p>
+  <ul>
+    <li><strong>Incremental &amp; Webhook Sync:</strong> <code>sync_manager.py</code> compares <code>last_modified</code> timestamps to skip unchanged files (zero wasted embedding calls), reconciles deleted Drive documents, supports <code>POST /api/v1/sync/webhook</code>, and evicts stale cached answers whenever content changes.</li>
+    <li><strong>Multi-Format Parsing:</strong> Supports Google Docs plus uploaded <code>.pdf</code>, <code>.docx</code>, <code>.csv</code>, <code>.md</code>, and <code>.txt</code> files with private-by-default document-level ACLs.</li>
+    <li><strong>Contextual Chunk Embeddings:</strong> Before calling <code>models/gemini-embedding-001</code> (768 dimensions), the embedder prepends <code>doc_title | section_header</code> to every 512-token semantic chunk (50-token overlap) so chunks never lose which document or section they belong to.</li>
+  </ul>
+</section>
+
+<section id="hybrid-and-cache">
+  <h2>2. Hybrid Search, Dual Storage Parity, and Two-Tier Caching</h2>
+  <p>In production, storage runs on <strong>PostgreSQL 16 + pgvector (HNSW)</strong> paired with GIN full-text search, fused using Reciprocal Rank Fusion (RRF) and reranked with <strong>Cohere <code>rerank-v3.5</code></strong>. For zero-dependency local runs, the same adapter interface falls back cleanly to SQLite FTS5 + NumPy.</p>
+  <p>To slash repeat-query latency and LLM spend by over 95%, every standalone query checks two cache tiers before touching the CRAG pipeline:</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Cache Tier</th>
+        <th>Matching Strategy</th>
+        <th>Typical Latency</th>
+        <th>LLM Cost</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Tier 1 (Exact)</strong></td>
+        <td>Canonical SHA-256 hash</td>
+        <td>&lt; 5 ms</td>
+        <td>$0.00</td>
+      </tr>
+      <tr>
+        <td><strong>Tier 2 (Semantic)</strong></td>
+        <td>pgvector HNSW cosine distance &le; 0.16</td>
+        <td>~400 ms</td>
+        <td>$0.00</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Crucially, only grounded answers are written through to the cache—never error messages or unverified fallbacks—and document updates invalidate stale entries automatically.</p>
+</section>
+
+<section id="crag-and-failover">
+  <h2>3. Self-Healing Retrieval and Provider Failover</h2>
+  <p>Standard RAG blindly passes whatever top-k chunks come back straight to the generator. In Corrective RAG, a relevance gate inspects reranked chunks first:</p>
+  <ol>
+    <li>If chunks are relevant, the pipeline streams a cited Markdown answer over Server-Sent Events (SSE).</li>
+    <li>If chunks miss the mark, it triggers a <strong>single bounded query rewrite</strong> and re-runs hybrid retrieval.</li>
+    <li>If retrieval still fails, it returns a safe fallback instead of hallucinating.</li>
+  </ol>
+  <p>Behind the generator sits a 60-second TTL circuit breaker failing over across <strong>Google Gemini</strong>, <strong>Groq</strong>, and <strong>NVIDIA NIM</strong>, so a transient rate limit on one provider doesn't take the chat UI down.</p>
+</section>
+
+<section id="delivery-and-observability">
+  <h2>4. Lean Containers, CI Eval Gates, and Observability</h2>
+  <p>A two-stage Docker build strips build-time compilers out of production, cutting the image from <strong>1.54 GB down to 650 MB</strong> running as a non-root user on scale-to-zero Cloud Run (<code>min-instances=0</code>, <code>512Mi</code>). Building on GitHub Actions runners avoids Cloud Build charges.</p>
+  <p>Every push to <code>main</code> (with <code>paths-ignore</code> for docs) runs <code>ruff</code>, <strong>88 pytest tests</strong>, and a golden-dataset eval gate enforcing faithfulness &ge; 0.80, relevance &ge; 0.75, and correctness &ge; 0.75 before deploying and hitting <code>GET /api/v1/query/health</code>. All spans, tokens, costs, and online quality scores flow to <strong>Langfuse v5 OTel</strong> alongside <code>structlog</code> JSON logs keyed by <code>request_id</code>.</p>
+</section>

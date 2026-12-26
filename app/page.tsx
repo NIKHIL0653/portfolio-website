@@ -9,7 +9,8 @@ import { Github, Wrench, FolderOpen, FileText, User, Globe as GlobeIcon } from "
 import Link from "next/link"
 import { useRef, useEffect, useState } from 'react'
 import { useIsMobile } from "@/hooks/use-mobile"
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/theme-provider"
+import { posts } from "@/data/blogs"
 
 // Define the shape for a letter's state, adding RGB caches for performance
 type LetterState = {
@@ -74,20 +75,7 @@ const LetterGlitch = ({
       : null;
   };
 
-  const interpolateColor = (
-    start: { r: number; g: number; b: number },
-    end: { r: number; g: number; b: number },
-    factor: number
-  ) => {
-    const result = {
-      r: Math.round(start.r + (end.r - start.r) * factor),
-      g: Math.round(start.g + (end.g - end.g) * factor),
-      b: Math.round(start.b + (end.b - end.b) * factor) // FIX: Changed to end.b - start.b
-    };
-    return `rgb(${result.r}, ${result.g}, ${result.b})`;
-  };
-
-  // Corrected implementation of interpolateColor (Original code had an error in the 'b' calculation)
+  // Corrected implementation of interpolateColor
   const correctedInterpolateColor = (
     start: { r: number; g: number; b: number },
     end: { r: number; g: number; b: number },
@@ -219,6 +207,7 @@ const LetterGlitch = ({
     animate();
     let resizeTimeout: NodeJS.Timeout;
     const handleResize = () => {
+      if (window.innerWidth < 768) return;
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(() => {
         if (animationRef.current) cancelAnimationFrame(animationRef.current);
@@ -226,15 +215,11 @@ const LetterGlitch = ({
         animate();
       }, 100);
     };
-    // Only add resize listener on desktop to prevent mobile scroll issues
-    if (window.innerWidth >= 768) {
-      window.addEventListener('resize', handleResize);
-    }
+    window.addEventListener('resize', handleResize);
     return () => {
+      clearTimeout(resizeTimeout);
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
-      if (window.innerWidth >= 768) {
-        window.removeEventListener('resize', handleResize);
-      }
+      window.removeEventListener('resize', handleResize);
     };
   }, [glitchColors, glitchSpeed, smooth, characters]);
 
@@ -250,12 +235,7 @@ const LetterGlitch = ({
 // Enhanced Blog Card Component (Unchanged)
 function BlogCard() {
   const isMobile = useIsMobile();
-  const blogPosts = [
-    { title: "Fine-Tune, RAG, or Prompt?", excerpt: "A practical guide to modern LLM fine-tuning. Learn when to use SFT, LoRA, QLoRA, and DPO" },
-    { title: "Git & GitHub for Dummies: Part 1", excerpt: "A beginner's guide to getting started with Git and GitHub, covering the basic workflow, authentication, and common errors." },
-    { title: "Why Your Next Project Should Be a Blog", excerpt: "Discover how your personal blog can become a creative playground, a learning accelerator, and the ultimate tool for building your unique brand in the tech world" }
-  ];
-  const displayedPosts = isMobile ? blogPosts.slice(0, 2) : blogPosts;
+  const displayedPosts = posts.slice(0, isMobile ? 2 : 3);
 
   return (
     <Link href="/blog" className="group relative bg-card rounded-lg border border-border overflow-hidden shadow-sm hover:shadow-md dark:shadow-xs dark:hover:shadow-sm transition-all duration-300 min-h-[380px] block">
@@ -314,8 +294,7 @@ function BlogCard() {
 
 // Enhanced Projects Card Component (Unchanged)
 function ProjectsCard() {
-  const { theme } = useTheme();
-  const isMobile = useIsMobile();
+  const { actualTheme } = useTheme();
   const [glitchColors, setGlitchColors] = useState<string[]>([]);
   const [mounted, setMounted] = useState(false);
 
@@ -325,9 +304,7 @@ function ProjectsCard() {
 
   useEffect(() => {
     if (mounted) {
-      const isDark =
-        theme === "dark" ||
-        (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const isDark = actualTheme === "dark";
 
       setGlitchColors(
         isDark
@@ -335,7 +312,7 @@ function ProjectsCard() {
           : ['#000000', '#333333', '#555555', '#888888', '#BBBBBB']
       );
     }
-  }, [theme, mounted]);
+  }, [actualTheme, mounted]);
 
   return (
     <Link
@@ -385,14 +362,6 @@ function ProjectsCard() {
 
 // FIXED: About Card with proper mobile handling and correct styling
 function AboutCard() {
-  const isMobile = useIsMobile();
-  const { theme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   return (
     <Link
       href="/about"

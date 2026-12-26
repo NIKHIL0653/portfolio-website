@@ -1,64 +1,38 @@
-<h1>Inside Workspace RAG: Production Corrective RAG with Semantic Caching and Failover</h1>
+<h1>What Breaks After Your First RAG Demo?</h1>
 
-<section id="introduction">
-  <p>Getting a basic RAG prototype to answer one question about a PDF takes twenty minutes. Keeping a RAG system accurate, fast, cheap, and fresh over a living Google Workspace takes much more engineering. Documents get edited or deleted, users ask the same question five different ways, and upstream LLM APIs occasionally throttle or go down.</p>
-  <p>I built <strong>Workspace RAG</strong> as an end-to-end production <strong>Corrective RAG (CRAG)</strong> system deployed on Google Cloud Run. You can inspect the code at <a href="https://github.com/NIKHIL0653/Workspace-RAG" target="_blank" rel="noopener noreferrer">github.com/NIKHIL0653/Workspace-RAG</a> or try the live deployment on <a href="https://workspace-rag-api-249594702657.us-central1.run.app/" target="_blank" rel="noopener noreferrer">Cloud Run</a>.</p>
+<section id="opening">
+  <p>Building a basic RAG demo over a static PDF takes twenty minutes. You chunk the text, embed it, drop it into a vector store, and smile when the first answer looks right. Then real people start using it and everything that worked on day one quietly falls apart.</p>
+  <p>Docs get edited or deleted while old answers stay stuck in memory. People ask the same question five different ways and wait seconds every time. One provider rate-limits you and the whole chat stalls. I built <strong>Workspace RAG</strong> to handle those real production failure modes over live Google Workspace files. You can try it live <a href="https://workspace-rag-api-249594702657.us-central1.run.app/" target="_blank" rel="noopener noreferrer">here</a> or read the code on <a href="https://github.com/NIKHIL0653/Workspace-RAG" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
 </section>
 
-<section id="zero-stale-ingestion">
-  <h2>1. Zero-Stale Ingestion and Contextual Embeddings</h2>
-  <p>Stale chunks quietly destroy trust in enterprise RAG. Workspace RAG handles ingestion in three steps:</p>
-  <ul>
-    <li><strong>Incremental &amp; Webhook Sync:</strong> <code>sync_manager.py</code> compares <code>last_modified</code> timestamps to skip unchanged files (zero wasted embedding calls), reconciles deleted Drive documents, supports <code>POST /api/v1/sync/webhook</code>, and evicts stale cached answers whenever content changes.</li>
-    <li><strong>Multi-Format Parsing:</strong> Supports Google Docs plus uploaded <code>.pdf</code>, <code>.docx</code>, <code>.csv</code>, <code>.md</code>, and <code>.txt</code> files with private-by-default document-level ACLs.</li>
-    <li><strong>Contextual Chunk Embeddings:</strong> Before calling <code>models/gemini-embedding-001</code> (768 dimensions), the embedder prepends <code>doc_title | section_header</code> to every 512-token semantic chunk (50-token overlap) so chunks never lose which document or section they belong to.</li>
-  </ul>
-</section>
-
-<section id="hybrid-and-cache">
-  <h2>2. Hybrid Search, Dual Storage Parity, and Two-Tier Caching</h2>
-  <p>In production, storage runs on <strong>PostgreSQL 16 + pgvector (HNSW)</strong> paired with GIN full-text search, fused using Reciprocal Rank Fusion (RRF) and reranked with <strong>Cohere <code>rerank-v3.5</code></strong>. For zero-dependency local runs, the same adapter interface falls back cleanly to SQLite FTS5 + NumPy.</p>
-  <p>To slash repeat-query latency and LLM spend by over 95%, every standalone query checks two cache tiers before touching the CRAG pipeline:</p>
-  <table>
-    <thead>
-      <tr>
-        <th>Cache Tier</th>
-        <th>Matching Strategy</th>
-        <th>Typical Latency</th>
-        <th>LLM Cost</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Tier 1 (Exact)</strong></td>
-        <td>Canonical SHA-256 hash</td>
-        <td>&lt; 5 ms</td>
-        <td>$0.00</td>
-      </tr>
-      <tr>
-        <td><strong>Tier 2 (Semantic)</strong></td>
-        <td>pgvector HNSW cosine distance &le; 0.16</td>
-        <td>~400 ms</td>
-        <td>$0.00</td>
-      </tr>
-    </tbody>
-  </table>
-  <p>Crucially, only grounded answers are written through to the cache—never error messages or unverified fallbacks—and document updates invalidate stale entries automatically.</p>
-</section>
-
-<section id="crag-and-failover">
-  <h2>3. Self-Healing Retrieval and Provider Failover</h2>
-  <p>Standard RAG blindly passes whatever top-k chunks come back straight to the generator. In Corrective RAG, a relevance gate inspects reranked chunks first:</p>
+<section id="end-to-end-flow">
+  <h2>How It Works End to End</h2>
+  <p>I structured the system around three loops: keeping knowledge fresh, answering repeat questions cheaply, and recovering when retrieval misses.</p>
   <ol>
-    <li>If chunks are relevant, the pipeline streams a cited Markdown answer over Server-Sent Events (SSE).</li>
-    <li>If chunks miss the mark, it triggers a <strong>single bounded query rewrite</strong> and re-runs hybrid retrieval.</li>
-    <li>If retrieval still fails, it returns a safe fallback instead of hallucinating.</li>
+    <li><strong>Incremental ingest and sync:</strong> When Google Drive files update or new PDFs, DOCX, CSV, or Markdown files are uploaded, my sync manager checks <code>last_modified</code> timestamps, skips unchanged docs, removes deleted ones, and clears stale cached answers automatically.</li>
+    <li><strong>Contextual chunking and hybrid storage:</strong> Before embedding with Gemini (768 dimensions), I prepend the document title and section header to each 512-token chunk so context never gets lost. Chunks live in PostgreSQL 16 with <code>pgvector</code> HNSW plus GIN full-text search (with an SQLite FTS5 fallback for zero-setup local runs).</li>
+    <li><strong>Two tier caching before retrieval:</strong> Every standalone query checks an exact canonical hash cache first, then a semantic HNSW cache, before ever touching an LLM.</li>
+    <li><strong>Corrective RAG pipeline:</strong> On a cache miss, hybrid search (RRF fusion) pulls candidates, Cohere <code>rerank-v3.5</code> reorders them, and a relevance gate decides whether to answer, rewrite the query once and retry, or return a safe fallback.</li>
+    <li><strong>Streaming, failover, and gates:</strong> Answers stream over SSE with inline citations. Every push runs lint, 88 tests, and a golden-dataset eval gate before shipping a slim container to Cloud Run.</li>
   </ol>
-  <p>Behind the generator sits a 60-second TTL circuit breaker failing over across <strong>Google Gemini</strong>, <strong>Groq</strong>, and <strong>NVIDIA NIM</strong>, so a transient rate limit on one provider doesn't take the chat UI down.</p>
 </section>
 
-<section id="delivery-and-observability">
-  <h2>4. Lean Containers, CI Eval Gates, and Observability</h2>
-  <p>A two-stage Docker build strips build-time compilers out of production, cutting the image from <strong>1.54 GB down to 650 MB</strong> running as a non-root user on scale-to-zero Cloud Run (<code>min-instances=0</code>, <code>512Mi</code>). Building on GitHub Actions runners avoids Cloud Build charges.</p>
-  <p>Every push to <code>main</code> (with <code>paths-ignore</code> for docs) runs <code>ruff</code>, <strong>88 pytest tests</strong>, and a golden-dataset eval gate enforcing faithfulness &ge; 0.80, relevance &ge; 0.75, and correctness &ge; 0.75 before deploying and hitting <code>GET /api/v1/query/health</code>. All spans, tokens, costs, and online quality scores flow to <strong>Langfuse v5 OTel</strong> alongside <code>structlog</code> JSON logs keyed by <code>request_id</code>.</p>
+<section id="engineering-decisions">
+  <h2>The Engineering Decisions (And Why)</h2>
+  <p><strong>Why prepend document headers before embedding?</strong> A chunk that says "Revenue grew 15% in Q3" is useless if the model forgets which report it came from. Adding the title and section header at index time is almost free and makes retrieval noticeably sharper.</p>
+  <p><strong>Why a two-tier cache instead of one?</strong> Exact hash hits return in under 5 ms at zero LLM cost. Adding a semantic layer (HNSW cosine distance &le; 0.16) catches paraphrased repeats in ~400 ms—also at zero LLM cost. The important rule: I only write <em>grounded</em> answers to cache, never error fallbacks, and every document sync invalidates old entries.</p>
+  <p><strong>Why Corrective RAG with one bounded rewrite?</strong> Standard RAG blindly feeds weak chunks to the generator and hopes for the best. Checking relevance first cuts hallucinations, and capping rewrites at one retry keeps latency predictable when a question simply isn't in the docs.</p>
+  <p><strong>Why circuit-breaker failover and a slim Docker image?</strong> Putting a 60-second circuit breaker across Gemini, Groq, and NVIDIA NIM means a single provider hiccup does not take down the app. And switching to a two-stage Docker build dropped the image from 1.54 GB to 650 MB, making scale-to-zero Cloud Run cold starts much faster and cheaper.</p>
+</section>
+
+<section id="what-makes-it-different">
+  <h2>What Sets It Apart</h2>
+  <ul>
+    <li><strong>Zero-stale guarantees:</strong> Incremental Drive sync, push webhooks, and cache eviction work together so edited or deleted docs never keep leaking old answers.</li>
+    <li><strong>Document-level access control:</strong> Uploads default to private ACLs instead of exposing every chunk to every caller.</li>
+    <li><strong>Measured before every deploy:</strong> Faithfulness, relevance, and correctness thresholds run automatically in CI no guesswork. Curious how I set up those eval gates and traces? <a href="/blog/ci-llm-eval-gates-and-observability">Know More</a>.</li>
+  </ul>
+  <blockquote>
+    <p>In production, RAG is less about picking a fancier vector store and more about freshness, cost control, and knowing when to say "I don't have enough context."</p>
+  </blockquote>
 </section>

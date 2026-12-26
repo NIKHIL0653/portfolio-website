@@ -1,75 +1,38 @@
-<h1>Building FinQuery: A Guardrailed LangGraph NL2SQL Agent on BigQuery</h1>
+<h1>How Do You Let AI Write SQL Without Breaking Production?</h1>
 
-<section id="introduction">
-  <p>Natural-language-to-SQL (NL2SQL) agents sound deceptively simple until real users touch them. People ask vague questions ("how are loans doing?"), repeat yesterday's executive KPI, or accidentally—or adversarially—prompt the model into touching raw PII columns or scanning terabytes of BigQuery storage.</p>
-  <p>I built <strong>FinQuery</strong>, a stateful <strong>LangGraph Text-to-SQL agent</strong> backed by Google BigQuery, to behave like a production analytics system instead of a fragile demo. Source code is at <a href="https://github.com/NIKHIL0653/Conversational-Analytics-Agent-NL2SQL" target="_blank" rel="noopener noreferrer">github.com/NIKHIL0653/Conversational-Analytics-Agent-NL2SQL</a> and the live app runs on <a href="https://finquery-249594702657.us-central1.run.app/" target="_blank" rel="noopener noreferrer">Cloud Run</a>.</p>
+<section id="opening">
+  <p>Giving an LLM direct access to your data warehouse sounds awesome—until someone asks a vague question like "how are loans doing?" and the model guesses a column, exposes raw customer PII, or scans a huge table on every prompt.</p>
+  <p>I built my <strong>Conversational Analytics NL2SQL Agent</strong> on top of Google BigQuery to solve that gap between a flashy demo and a safe analytics tool. You can try the live app <a href="https://finquery-249594702657.us-central1.run.app/" target="_blank" rel="noopener noreferrer">here</a> or check out the repository on <a href="https://github.com/NIKHIL0653/Conversational-Analytics-Agent-NL2SQL" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
 </section>
 
-<section id="metrics">
-  <h2>Verified Production Metrics</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Metric</th>
-        <th>Result</th>
-        <th>Mechanism</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>LLM Calls / Standard Query</td>
-        <td><strong>3 &rarr; 1 (67% reduction)</strong></td>
-        <td>Single-call intent + SQL planning + deterministic fast reporting</td>
-      </tr>
-      <tr>
-        <td>Prompt Token Reduction</td>
-        <td><strong>28.7% avg savings</strong></td>
-        <td>Deterministic Schema RAG with 1-hop FK bridge expansion (100% recall)</td>
-      </tr>
-      <tr>
-        <td>Adversarial SQL / PII Block Rate</td>
-        <td><strong>100% (6/6 blocked)</strong></td>
-        <td>Deterministic <code>sqlglot</code> AST validation</td>
-      </tr>
-      <tr>
-        <td>Live CI Eval Suite</td>
-        <td><strong>14/14 passed (5.0/5 grounding)</strong></td>
-        <td>Automated offline + LLM-as-a-Judge CI gate</td>
-      </tr>
-      <tr>
-        <td>Warehouse Cost Cap</td>
-        <td><strong>1 GB max scan / query</strong></td>
-        <td>BigQuery <code>maximum_bytes_billed</code> + dry-run + cache</td>
-      </tr>
-    </tbody>
-  </table>
-</section>
-
-<section id="schema-rag-and-planning">
-  <h2>Schema RAG and Single-Call Planning</h2>
-  <p>Stuffing an entire warehouse catalog into every prompt wastes tokens and hurts SQL accuracy. Before calling any LLM, FinQuery runs deterministic <strong>Schema RAG</strong>: it scores catalog tables and KPI templates against the query, selects the top-k tables, and performs a <strong>1-hop foreign-key bridge expansion</strong> so join paths stay intact (for example, pulling in the linking table whenever <code>branches</code> and <code>loans</code> are selected). That cut prompt tokens by 28.7% while keeping 100% recall.</p>
-  <p>From there, requests flow through a stateful LangGraph pipeline:</p>
+<section id="end-to-end-flow">
+  <h2>How It Works End to End</h2>
+  <p>Every question passes through cheap deterministic checks before it ever wakes up a warehouse or an expensive model:</p>
   <ol>
-    <li><strong>Zero-LLM Greeting Fast-Path:</strong> Greetings and courtesies resolve immediately via regex (0 LLM calls, sub-millisecond).</li>
-    <li><strong>Semantic Cache:</strong> Normalized token-Jaccard matching (<code>&ge; 0.88</code>, TTL-bounded) serves repeat executive questions directly from cache.</li>
-    <li><strong>Plan-and-Route (<code>node_plan_or_clarify</code>):</strong> One structured Pydantic call (<code>QueryDecision</code>) classifies the request as <code>clear</code>, <code>ambiguous</code>, or <code>out_of_scope</code>—and emits the SQL plan immediately when clear. Ambiguous queries pause for <strong>Human-in-the-Loop (HITL)</strong> clarification with clickable quick-reply chips persisted via <code>MemorySaver</code>.</li>
+    <li><strong>Zero-LLM fast paths:</strong> Greetings and help prompts resolve instantly via regex (zero LLM cost). Repeated questions hit a token-Jaccard semantic cache (&ge; 0.88) and return the cached report and SQL right away.</li>
+    <li><strong>Schema RAG pruning:</strong> Instead of pasting the entire database catalog into every prompt, I score catalog tables and KPI templates against the question, pick the top-k tables, and add 1-hop foreign-key bridge tables so joins never break.</li>
+    <li><strong>Single-call plan and route:</strong> One structured LangGraph call decides whether the question is clear, ambiguous, or out of scope. If it is ambiguous, the agent pauses for Human-in-the-Loop clarification with quick-reply chips (memory kept in <code>MemorySaver</code>). If it is clear, it emits the SQL plan immediately.</li>
+    <li><strong>Deterministic AST guardrails:</strong> Before execution, <code>sqlglot</code> parses the SQL into an Abstract Syntax Tree and enforces four hard rules: read-only only (<code>SELECT</code>/<code>WITH</code>), allowlisted tables, PII only inside aggregates, and a hard <code>LIMIT 500</code>. Violations feed back into a bounded self-correction loop (max 2 retries) on a stronger reasoning model.</li>
+    <li><strong>Guarded BigQuery run and async tracing:</strong> Validated SQL runs through a warehouse adapter capped at <code>maximum_bytes_billed = 1 GB</code>. Langfuse v5 traces flush inside FastAPI <code>BackgroundTasks</code> so observability adds zero milliseconds to user latency.</li>
   </ol>
 </section>
 
-<section id="ast-guardrails">
-  <h2>Deterministic SQL Guardrails with <code>sqlglot</code></h2>
-  <p>System prompts alone cannot prevent SQL injection or PII leaks. Every generated query is parsed into an Abstract Syntax Tree using <code>sqlglot</code> and checked against four hard rules before touching BigQuery:</p>
-  <ul>
-    <li><strong>Rule 1 — Read-only only:</strong> Strictly allows <code>SELECT</code> / <code>WITH</code>; blocks DDL, DML, and multi-statement payloads.</li>
-    <li><strong>Rule 2 — Table allowlist:</strong> Verifies every referenced table (excluding CTE aliases) against the allowed catalog.</li>
-    <li><strong>Rule 3 — PII aggregation only:</strong> Rejects bare PII columns unless safely wrapped inside aggregate functions.</li>
-    <li><strong>Rule 4 — Cost &amp; row caps:</strong> Injects or caps <code>LIMIT 500</code> and executes through a decoupled <code>WarehouseAdapter</code> with <code>maximum_bytes_billed = 1 GB</code>.</li>
-  </ul>
-  <p>When a query violates a rule, the agent routes the exact AST error messages into a bounded cyclic self-correction loop (max 2 retries) using the stronger <code>REASONING</code> model tier.</p>
+<section id="engineering-decisions">
+  <h2>The Engineering Decisions (And Why)</h2>
+  <p><strong>Why collapse 3 LLM calls into 1?</strong> Early on, I had separate calls for intent, table selection, and SQL generation. It was slow and burned tokens. Combining intent and SQL planning into a single typed schema—paired with deterministic fast reporting for small tables—cut standard queries from 3 LLM calls down to 1 (a 67% drop).</p>
+  <p><strong>Why deterministic Schema RAG with 1-hop FK expansion?</strong> Pure top-k matching misses linking tables sitting between two relevant tables. Adding a 1-hop foreign-key bridge kept recall at 100% while cutting average prompt tokens by 28.7%.</p>
+  <p><strong>Why <code>sqlglot</code> AST validation instead of prompt rules or regex?</strong> You cannot trust a system prompt to stop SQL injection or accidental PII leaks, and regex breaks on nested CTEs. Checking the parsed syntax tree blocked 100% of adversarial SQL and PII tests in CI.</p>
+  <p><strong>Why keyless OIDC deploys?</strong> On GitHub Actions, I authenticate to Google Cloud Run via Workload Identity Federation instead of storing long-lived cloud keys as secrets. Combined with 77 tests and a 14/14 live eval gate, every push ships safely.</p>
 </section>
 
-<section id="ops-and-cicd">
-  <h2>Zero-Overhead Observability and Keyless CI/CD</h2>
-  <p>Langfuse v5 traces, token counts, and USD costs flush asynchronously inside FastAPI <code>BackgroundTasks</code>—adding <strong>0 ms</strong> to user-perceived response latency—while correlating every log line and SQLite audit entry by <code>trace_id</code>.</p>
-  <p>Deployment uses a slim non-root Python 3.12 Docker image built with <code>uv</code> and shipped to Cloud Run via GitHub Actions using <strong>Workload Identity Federation (OIDC)</strong>—zero static cloud keys stored in GitHub secrets—backed by <strong>77 pytest tests</strong> and a live golden-dataset eval gate.</p>
+<section id="what-makes-it-different">
+  <h2>What Sets It Apart</h2>
+  <ul>
+    <li><strong>Knows when to ask instead of guess:</strong> Ambiguous questions trigger Human-in-the-Loop clarification rather than confident wrong SQL.</li>
+    <li><strong>Hard safety and cost ceilings:</strong> AST guardrails plus a 1 GB BigQuery scan cap protect both privacy and your cloud bill.</li>
+    <li><strong>Zero-latency observability:</strong> Full token, cost, and SQL audit trails happen in the background without slowing down the answer. Want to see how I structure those evals and traces across projects? <a href="/blog/ci-llm-eval-gates-and-observability">Know More</a>.</li>
+  </ul>
+  <blockquote>
+    <p>Good NL2SQL is mostly trust engineering: prune the schema smartly, ask when you're unsure, and never let raw model output touch a database unparsed.</p>
+  </blockquote>
 </section>

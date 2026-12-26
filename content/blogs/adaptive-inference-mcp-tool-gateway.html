@@ -1,40 +1,23 @@
-<h1>Adaptive LLM Inference Routing and Read-Only MCP Ops Gateways</h1>
+<h1>What Happens When Your Main LLM Goes Down?</h1>
 
-<section id="introduction">
-  <p>Once an application moves beyond a single LLM provider, the messy operational questions start piling up: how do you route simple prompts to a cheaper model without hurting hard requests? How do you survive an outage or cold start gracefully? And how do you let AI agents inspect live system health without handing them dangerous write access?</p>
-  <p>I explored these exact trade-offs in <strong>infer-mcp-gateway</strong> (<a href="https://github.com/NIKHIL0653/Inference-MCP-Tool-Gateway" target="_blank" rel="noopener noreferrer">github.com/NIKHIL0653/Inference-MCP-Tool-Gateway</a>), an adaptive OpenAI-compatible serving gateway paired with a standalone FastMCP operational server.</p>
+<section id="opening">
+  <p>When your app relies on a single LLM endpoint, life feels simple—until a cold start drags on, a rate limit kicks in, or you realize you are paying frontier prices for tiny prompts. I built <strong>infer-mcp-gateway</strong> to put routing, failover, cost tracking, and safe agent diagnostics in one small layer. You can browse the code on <a href="https://github.com/NIKHIL0653/Inference-MCP-Tool-Gateway" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
 </section>
 
-<section id="clean-architecture">
-  <h2>Clean Architecture for Inference Gateways</h2>
-  <p>The gateway keeps transport, business policy, and cloud SDKs strictly separated (<code>Transport &rarr; Domain &larr; Infrastructure</code>):</p>
-  <ul>
-    <li><strong>Domain Layer:</strong> Pure Python with zero HTTP or cloud imports (enforced by an AST unit test). Houses <code>RouterPolicy</code>, a thread-safe <code>CircuitBreaker</code>, <code>CostCalculator</code>, <code>ToolCallPolicy</code>, and <code>Protocol</code> interfaces (<code>LLMBackend</code>, <code>MetricsSink</code>, <code>MCPBridge</code>).</li>
-    <li><strong>Transport Layer:</strong> FastAPI routes (<code>/healthz</code>, <code>/readyz</code>, <code>/v1/route/explain</code>, <code>/v1/chat/completions</code>, <code>/v1/metrics/summary</code>) with constant-time Bearer key verification (<code>hmac.compare_digest</code>), SSE streaming, and <code>X-Request-ID</code> propagation.</li>
-    <li><strong>Infrastructure Layer:</strong> Async <code>httpx</code> clients with bounded <code>tenacity</code> retries, dynamic GCP IAM/ADC token refresh via <code>asyncio.to_thread</code> (zero static LLM keys in production), and pluggable telemetry sinks (BigQuery, DuckDB, or JSONL).</li>
-  </ul>
+<section id="end-to-end-flow">
+  <h2>How It Works End to End</h2>
+  <p>I kept the gateway strictly layered (<code>Transport &rarr; Domain &larr; Infrastructure</code>) so cloud SDKs never leak into routing logic:</p>
+  <ol>
+    <li><strong>Auth and correlation:</strong> FastAPI verifies Bearer keys in constant time (<code>hmac.compare_digest</code>) and attaches an <code>X-Request-ID</code> header to every request and structured log line.</li>
+    <li><strong>Adaptive routing:</strong> Pure domain policy looks at caller hints, prompt size, latency SLA, and live circuit health to choose between the low-cost primary backend (Vertex AI or vLLM) and a fallback cloud model.</li>
+    <li><strong>Failover with a circuit breaker:</strong> If the primary backend keeps failing, the thread-safe breaker opens (<code>CLOSED &rarr; OPEN &rarr; HALF_OPEN</code>) and traffic shifts automatically to the fallback—recording the exact reason, TTFT, latency, and USD cost delta.</li>
+    <li><strong>Metrics sinks and MCP ops tools:</strong> Every request writes to BigQuery, DuckDB, or JSONL. Alongside the API, a standalone FastMCP server exposes five read-only tools so AI agents can check model health, inspect errors, estimate cost, and read routing rules without write access.</li>
+  </ol>
 </section>
 
-<section id="circuit-breaker">
-  <h2>Circuit Breaker Failover and GPU-Free Chaos Testing</h2>
-  <p>Rather than retrying a dead primary backend on every request, the domain layer implements a classic thread-safe state machine:</p>
-  <pre><code>CLOSED  --[consecutive failures &gt;= threshold]--&gt;  OPEN
-OPEN    --[recovery_timeout_s elapsed]----------&gt;  HALF_OPEN
-HALF_OPEN --[single probe succeeds]-------------&gt;  CLOSED
-HALF_OPEN --[single probe fails]----------------&gt;  OPEN</code></pre>
-  <p>When the primary backend (Vertex AI or vLLM) trips the circuit, traffic routes automatically to the fallback cloud model and records <code>fallback_reason</code> alongside itemized USD cost and latency/TTFT deltas.</p>
-  <p>To test all of this locally and in CI without renting a GPU, the repo ships a <code>mock_vllm</code> service with an <code>/admin/chaos</code> endpoint that injects failures on demand—letting automated tests verify real failover, recovery probes, and metrics recording end to end.</p>
-</section>
-
-<section id="fastmcp-ops">
-  <h2>Exposing Read-Only Ops Tools via FastMCP</h2>
-  <p>Observability dashboards are great for humans, but AI ops agents need structured, safe tools. The standalone <strong>FastMCP</strong> server exposes exactly five read-only, Pydantic-validated tools over <code>stdio</code> or Streamable HTTP:</p>
-  <ul>
-    <li><code>get_model_health</code> — current backend and circuit-breaker state.</li>
-    <li><code>query_inference_metrics</code> — parameterized latency, TTFT, and token queries against DuckDB or BigQuery.</li>
-    <li><code>estimate_request_cost</code> — itemized cost projection across routing tiers.</li>
-    <li><code>search_recent_errors</code> — filtered operational failure lookup.</li>
-    <li><code>list_routing_rules</code> — active policy inspection without mutation risk.</li>
-  </ul>
-  <p>Paired with <code>ToolCallPolicy</code> allowlists and strict output caps, this gives agents full diagnostic visibility while keeping production state strictly read-only. The baseline passes <code>ruff</code>, strict <code>mypy</code>, and 59 pytest tests at <strong>91.28% coverage</strong>.</p>
+<section id="engineering-decisions">
+  <h2>The Engineering Decisions (And Why)</h2>
+  <p><strong>Why build a GPU-free chaos mock?</strong> Renting GPUs just to run CI tests is wasteful. I added a lightweight <code>mock_vllm</code> server with an <code>/admin/chaos</code> toggle so automated tests can force real failures, verify single-probe recovery, and hit 91.28% coverage without touching a GPU.</p>
+  <p><strong>Why IAM/ADC token refresh off the event loop?</strong> Static API keys are painful to rotate. Refreshing GCP OAuth and OIDC tokens via <code>asyncio.to_thread</code> keeps production keyless without blocking FastAPI's async loop.</p>
+  <p><strong>Why strictly read-only MCP tools?</strong> Giving an ops agent diagnostic tools speeds up debugging, while a strict Pydantic schema allowlist guarantees it can never accidentally mutate routing rules or drop data. To see how I apply this same safety mindset to code review and SQL agents, check out my posts <a href="/blog/repoguard-multi-agent-pr-reviewer">here</a> and <a href="/blog/finquery-langgraph-nl2sql-agent">here</a>.</p>
 </section>

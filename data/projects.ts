@@ -29,7 +29,7 @@ export const projects: Project[] = [
     year: "2026",
   },
   {
-    title: "FinQuery (NL2SQL Agent)",
+    title: "Conversational Analytics NL2SQL Agent",
     description:
       "Stateful LangGraph Text-to-SQL agent on BigQuery with Schema RAG (-28.7% tokens), single-call Plan-and-Route, HITL clarification, deterministic sqlglot AST guardrails, and keyless OIDC Cloud Run deployment.",
     tags: ["LangGraph", "NL2SQL", "BigQuery", "sqlglot", "Schema RAG", "FastAPI"],

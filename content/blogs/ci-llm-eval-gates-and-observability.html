@@ -1,38 +1,25 @@
-<h1>Shipping AI Without Vibes: CI LLM Eval Gates, Negative Controls, and OTel Tracing</h1>
+<h1>Why I Stopped Trusting "Looks Good in My Terminal"</h1>
 
-<section id="introduction">
-  <p>Every engineer who has shipped an LLM feature knows how fragile "looks good in my terminal" really is. A two-line prompt tweak can improve one edge case while quietly breaking three others, doubling latency, or spiking false positives. Across <strong>RepoGuard</strong>, <strong>Workspace RAG</strong>, <strong>FinQuery</strong>, and <strong>infer-mcp-gateway</strong>, the single biggest upgrade to reliability was treating evals and observability like real CI/CD gates instead of optional afterthoughts.</p>
+<section id="opening">
+  <p>If you build with LLMs long enough, you learn a painful lesson: a tiny prompt edit can fix one example while quietly breaking three others, doubling latency, or making the model super noisy. Across <strong>RepoGuard</strong>, <strong>Workspace RAG</strong>, and my <strong>Conversational Analytics NL2SQL Agent</strong>, the biggest jump in quality came from replacing manual spot checks with real CI eval gates and traces.</p>
 </section>
 
-<section id="two-stage-evals">
-  <h2>Split Evaluations into Offline and Live Gates</h2>
-  <p>Running live LLM calls for every tiny test wastes time and API credits. A clean two-stage structure works much better:</p>
+<section id="how-i-structure-evals">
+  <h2>Two Gates Beat One Expensive Suite</h2>
+  <p>Running live model calls on every single commit wastes credits and slows feedback down. I split verification into two steps:</p>
   <ol>
-    <li><strong>Offline Gate (&lt; 1 second, $0 LLM cost):</strong> Tests deterministic components on every push—AST SQL guardrails, Schema RAG recall, path-traversal checks, Pydantic schema validation, and circuit-breaker transitions.</li>
-    <li><strong>Live Eval Gate (Golden Dataset):</strong> Runs real prompts end to end against curated scenarios and scores them deterministically plus with LLM-as-a-Judge checks against explicit thresholds:
-      <ul>
-        <li><strong>Workspace RAG:</strong> faithfulness &ge; 0.80, relevance &ge; 0.75, correctness &ge; 0.75.</li>
-        <li><strong>FinQuery (NL2SQL):</strong> 100% SQL guardrail block rate, intent accuracy, execution accuracy, narrative grounding (1–5), and P95 latency budgets.</li>
-        <li><strong>RepoGuard:</strong> precision, recall, cross-file evidence rate, and cost per PR.</li>
-      </ul>
-    </li>
+    <li><strong>Fast offline gate (&lt; 1 second, $0):</strong> Deterministic unit checks run on every push—AST SQL rules, schema recall, path-traversal guards, Pydantic schemas, and circuit-breaker state transitions.</li>
+    <li><strong>Live golden-dataset gate:</strong> Only when code or prompts change (I use <code>paths-ignore</code> for docs and README edits) does CI call real models and enforce numeric thresholds—faithfulness and relevance in RAG, 100% guardrail blocking in NL2SQL, and precision/recall/cost in RepoGuard.</li>
   </ol>
 </section>
 
-<section id="negative-controls">
-  <h2>Always Include Negative Controls</h2>
-  <p>One lesson learned the hard way while building RepoGuard: if your golden suite only contains buggy PRs, you will accidentally optimize your agent to nitpick everything. Adding <strong>clean negative-control PRs</strong> directly measures False-Positive Rate—so a prompt change that starts inventing bugs on healthy code fails the CI gate immediately.</p>
-  <p>The same idea applies to RAG (out-of-domain questions that must trigger a safe fallback instead of hallucination) and NL2SQL (ambiguous questions that must trigger Human-in-the-Loop clarification instead of guessing a column).</p>
-</section>
-
-<section id="save-credits-and-zero-latency">
-  <h2>Keep CI Fast and Tracing Free of Latency Overhead</h2>
-  <ul>
-    <li><strong>Use <code>paths-ignore</code> on live eval jobs:</strong> README, docs, and asset commits never need to burn LLM tokens in GitHub Actions.</li>
-    <li><strong>Flush telemetry off the critical path:</strong> In FastAPI, emitting <strong>Langfuse v5 OpenTelemetry</strong> spans inside <code>BackgroundTasks</code> keeps user-perceived latency impact at <strong>0 ms</strong> while preserving exact token, cost, and model attribution per <code>trace_id</code>.</li>
-    <li><strong>Fail gracefully when keys are unset:</strong> Observability should never crash local dev or a unit-test suite simply because a telemetry API key is missing.</li>
-  </ul>
+<section id="engineering-decisions">
+  <h2>Three Rules That Saved Me the Most Pain</h2>
+  <p><strong>Always add negative controls.</strong> Early in RepoGuard, my test set only had buggy PRs—so I accidentally tuned the agent to nitpick everything. Adding clean PRs directly measures false positives and catches over-eager prompts before they annoy real humans. Same idea in RAG (out-of-scope questions that must fall back) and NL2SQL (vague questions that must ask for clarification).</p>
+  <p><strong>Keep tracing off the hot path.</strong> I send Langfuse v5 OpenTelemetry spans inside FastAPI <code>BackgroundTasks</code>. Users wait 0 ms extra while I still get exact token counts, USD cost, latency, and trace IDs for debugging.</p>
+  <p><strong>Degrade gracefully without keys.</strong> Missing observability keys should never crash local dev or unit tests. Telemetry is optional at runtime; safety checks are not.</p>
+  <p>Want to see these patterns working inside real projects? Check out RepoGuard <a href="/blog/repoguard-multi-agent-pr-reviewer">here</a>, Workspace RAG <a href="/blog/workspace-rag-production-crag">here</a>, or my NL2SQL agent <a href="/blog/finquery-langgraph-nl2sql-agent">here</a>.</p>
   <blockquote>
-    <p>Good AI engineering looks remarkably similar to good software engineering: clear invariants, small deterministic gates before expensive checks, measurable regressions, and structured traces when something goes wrong.</p>
+    <p>Reliable AI engineering looks a lot like boring software engineering: clear invariants, cheap checks first, real regressions tests, and traces you can actually read at 2 AM.</p>
   </blockquote>
 </section>
